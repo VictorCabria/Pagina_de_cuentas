@@ -48,6 +48,35 @@ final readonly class Price
         return $this->currency->format($this->original);
     }
 
+    /**
+     * Precio "desde" de una tarjeta: por mes si el servicio vende planes mensuales,
+     * si no el precio completo con su periodo ("/año", "/3 meses").
+     *
+     * @return array{amount: string, period: string}
+     */
+    public function startingFrom(bool $perMonth): array
+    {
+        if ($this->isFree()) {
+            return ['amount' => 'Gratis', 'period' => ''];
+        }
+
+        if ($perMonth || $this->months <= 1) {
+            return ['amount' => $this->formattedPerMonth(), 'period' => '/mes'];
+        }
+
+        return ['amount' => $this->currency->format($this->final), 'period' => '/'.$this->periodLabel()];
+    }
+
+    public function periodLabel(): string
+    {
+        return match (true) {
+            $this->months <= 1 => 'mes',
+            $this->months === 12 => 'año',
+            $this->months % 12 === 0 => ($this->months / 12).' años',
+            default => $this->months.' meses',
+        };
+    }
+
     public function formattedPerMonth(): string
     {
         return $this->currency->format($this->perMonth());

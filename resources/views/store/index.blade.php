@@ -36,7 +36,8 @@
                             <x-service-logo :service="$featured" class="mx-auto size-12 text-xl" />
                             <p class="mt-3 truncate text-sm font-semibold text-white">{{ $featured->name }}</p>
                             @if ($featuredPrice)
-                                <p class="text-xs font-semibold text-cyan-400">{{ $currency->format($featuredPrice->perMonth()) }}/mes</p>
+                                @php($featuredFrom = $featuredPrice->startingFrom($featured->sellsMonthly()))
+                                <p class="text-xs font-semibold text-cyan-400">{{ $featuredFrom['amount'] }}{{ $featuredFrom['period'] }}</p>
                             @endif
                         </a>
                     @endforeach

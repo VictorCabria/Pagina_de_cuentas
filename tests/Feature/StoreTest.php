@@ -33,6 +33,15 @@ class StoreTest extends TestCase
             ->assertDontSee('HBO, Warner y DC');
     }
 
+    public function test_service_without_monthly_plan_shows_its_real_price_and_period(): void
+    {
+        // Autodesk solo tiene licencia de 12 meses: 14.99 USD × 4000 ≈ $60.000 al año, no $5.000 al mes.
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSeeInOrder(['AutoCAD, Revit, 3ds Max y más', '$60.000', '/año'], false)
+            ->assertDontSee('$5.000');
+    }
+
     public function test_home_shows_the_discount_badge_of_a_running_promotion(): void
     {
         Promotion::create(['name' => 'Black Friday', 'percent' => 30, 'service_id' => Service::where('name', 'Spotify')->value('id'), 'is_active' => true]);

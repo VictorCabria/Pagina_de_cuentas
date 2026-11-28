@@ -30,7 +30,8 @@
             <div>
                 <p class="text-xs text-slate-500">Desde</p>
                 <p @class(['font-display text-xl font-bold', 'text-cyan-400' => $inStock, 'text-slate-500 line-through decoration-rose-500/70' => ! $inStock])>
-                    {{ $price->isFree() ? 'Gratis' : $currency->format($price->perMonth()) }}<span class="text-sm font-medium text-slate-500">/mes</span>
+                    @php($startingFrom = $price->startingFrom($service->sellsMonthly()))
+                    {{ $startingFrom['amount'] }}<span class="text-sm font-medium text-slate-500">{{ $startingFrom['period'] }}</span>
                 </p>
             </div>
         @else
