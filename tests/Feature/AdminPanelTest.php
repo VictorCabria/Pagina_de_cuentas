@@ -89,6 +89,21 @@ class AdminPanelTest extends TestCase
         $this->assertNull($service->plans()->first()->price_cop);
     }
 
+    public function test_submitting_the_same_plan_twice_does_not_duplicate_it(): void
+    {
+        $service = Service::where('slug', 'prime-video')->firstOrFail();
+        $plan = ['name' => 'Perfil individual', 'duration_months' => 6, 'price_usd' => '10', 'is_available' => '1'];
+
+        $this->post(route('admin.plans.store', $service), $plan)->assertRedirect(route('admin.services.edit', $service));
+        $this->post(route('admin.plans.store', $service), $plan)
+            ->assertSessionHasErrors(['duration_months' => 'Este servicio ya tiene un plan con ese nombre y esa duración.']);
+
+        $this->assertSame(1, $service->plans()->where('duration_months', 6)->count());
+
+        $saved = $service->plans()->where('duration_months', 6)->sole();
+        $this->put(route('admin.plans.update', $saved), [...$plan, 'price_usd' => '9'])->assertSessionHasNoErrors();
+    }
+
     public function test_service_logo_can_be_a_link_instead_of_an_upload(): void
     {
         $link = 'https://cdn.example.com/vix.png';

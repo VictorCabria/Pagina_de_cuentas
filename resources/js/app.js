@@ -684,3 +684,32 @@ document.querySelectorAll('[data-finance-chart]').forEach((chart) => {
     });
     svg.addEventListener('pointerleave', hide);
 });
+
+// Evita el doble envío: mientras un formulario POST se está enviando, los clics extra no hacen nada.
+// Va en "bubble" sobre document, así respeta los formularios que ya cancelan el envío (confirm, fetch).
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || form.method.toLowerCase() !== 'post' || form.hasAttribute('data-allow-resubmit')) {
+        return;
+    }
+    if (form.dataset.submitting) {
+        event.preventDefault();
+        return;
+    }
+    form.dataset.submitting = '1';
+    form.querySelectorAll('button[type="submit"], button:not([type])').forEach((button) => {
+        button.setAttribute('aria-disabled', 'true');
+        button.classList.add('pointer-events-none', 'opacity-60');
+    });
+});
+
+// Al volver con "Atrás" el navegador puede restaurar la página tal cual: se reactivan los formularios.
+window.addEventListener('pageshow', () => {
+    document.querySelectorAll('form[data-submitting]').forEach((form) => {
+        delete form.dataset.submitting;
+        form.querySelectorAll('[aria-disabled="true"]').forEach((button) => {
+            button.removeAttribute('aria-disabled');
+            button.classList.remove('pointer-events-none', 'opacity-60');
+        });
+    });
+});
