@@ -7,6 +7,7 @@ use App\Models\Concerns\HasSlug;
 use App\Support\Price;
 use App\Support\Pricing;
 use App\Support\Sellable;
+use App\Support\UploadedImage;
 use Database\Factories\ComboFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -86,7 +87,11 @@ class Combo extends Model implements Sellable
 
     public function imageUrl(): ?string
     {
-        return blank($this->image) ? null : Storage::disk('public')->url($this->image);
+        return match (true) {
+            blank($this->image) => null,
+            UploadedImage::isLink($this->image) => $this->image,
+            default => Storage::disk('public')->url($this->image),
+        };
     }
 
     /** "Disney+ y Crunchyroll" */

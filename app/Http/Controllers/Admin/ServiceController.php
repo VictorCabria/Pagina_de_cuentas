@@ -7,8 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Service;
 use App\Models\Setting;
+use App\Support\UploadedImage;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class ServiceController extends Controller
@@ -74,9 +74,7 @@ class ServiceController extends Controller
 
     public function destroy(Service $service)
     {
-        if ($service->logo && ! str_starts_with($service->logo, 'images/')) {
-            Storage::disk('public')->delete($service->logo);
-        }
+        UploadedImage::delete($service->logo);
         $service->delete();
 
         return redirect()->route('admin.services.index')->with('status', 'Servicio eliminado junto con sus planes.');
@@ -94,7 +92,10 @@ class ServiceController extends Controller
             'color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:65000'],
             'logo' => ['nullable', 'image', 'max:2048'],
+            'logo_url' => ['nullable', 'url:https', 'max:255'],
             'remove_logo' => ['nullable', 'boolean'],
+        ], [
+            'logo_url.url' => 'Pega un enlace que empiece por https://',
         ]);
 
         // Una característica por línea
@@ -108,16 +109,19 @@ class ServiceController extends Controller
         $data['is_featured'] = $request->boolean('is_featured');
         $data['sort_order'] ??= 0;
 
-        if ($request->hasFile('logo') || $request->boolean('remove_logo')) {
-            if ($service?->logo && ! str_starts_with($service->logo, 'images/')) {
-                Storage::disk('public')->delete($service->logo);
-            }
-            $data['logo'] = $request->hasFile('logo') ? $request->file('logo')->store('logos', 'public') : null;
+        if ($request->hasFile('logo')) {
+            $data['logo'] = UploadedImage::replace($request->file('logo'), 'logos', 'logo', $service?->logo);
+        } elseif ($request->boolean('remove_logo')) {
+            UploadedImage::delete($service?->logo);
+            $data['logo'] = null;
+        } elseif (filled($data['logo_url'] ?? null) && $data['logo_url'] !== $service?->logo) {
+            UploadedImage::delete($service?->logo);
+            $data['logo'] = $data['logo_url'];
         } else {
             unset($data['logo']);
         }
 
-        unset($data['remove_logo']);
+        unset($data['logo_url'], $data['remove_logo']);
 
         return $data;
     }

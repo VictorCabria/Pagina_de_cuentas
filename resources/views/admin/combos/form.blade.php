@@ -56,10 +56,13 @@
                 <input id="image" name="image" type="file" accept="image/*" class="form-input">
             </div>
             <p class="form-hint">Banner horizontal (16:9), máx. 4 MB. Sin imagen se arma uno con los logos de las plataformas.</p>
+            @error('image')<p class="mt-1 text-xs text-rose-400">{{ $message }}</p>@enderror
+            <x-field name="image_url" label="…o pega el enlace de la imagen" type="url" class="mt-3"
+                     :value="App\Support\UploadedImage::isLink($combo->image) ? $combo->image : null"
+                     placeholder="https://…/banner.jpg" hint="Clic derecho sobre una imagen → «Copiar dirección de la imagen»." />
             @if ($combo->image)
                 <label class="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" name="remove_image" value="1"> Quitar imagen</label>
             @endif
-            @error('image')<p class="mt-1 text-xs text-rose-400">{{ $message }}</p>@enderror
         </div>
 
         <div class="grid gap-5 sm:grid-cols-2">

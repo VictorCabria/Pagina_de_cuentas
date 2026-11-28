@@ -7,9 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Combo;
 use App\Models\Service;
 use App\Models\Setting;
+use App\Support\UploadedImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -60,9 +60,7 @@ class ComboController extends Controller
 
     public function destroy(Combo $combo): RedirectResponse
     {
-        if ($combo->image) {
-            Storage::disk('public')->delete($combo->image);
-        }
+        UploadedImage::delete($combo->image);
         $combo->delete();
 
         return redirect()->route('admin.combos.index')->with('status', 'Combo eliminado.');
@@ -96,8 +94,10 @@ class ComboController extends Controller
             'plans' => ['required', 'array', 'min:2'],
             'plans.*' => ['integer', 'exists:plans,id'],
             'image' => ['nullable', 'image', 'max:4096'],
+            'image_url' => ['nullable', 'url:https', 'max:255'],
             'remove_image' => ['nullable', 'boolean'],
         ], [
+            'image_url.url' => 'Pega un enlace que empiece por https://',
             'plans.required' => 'Elige al menos dos planes para el combo.',
             'plans.min' => 'Elige al menos dos planes para el combo.',
         ]);
@@ -107,16 +107,19 @@ class ComboController extends Controller
         $data['is_featured'] = $request->boolean('is_featured');
         $data['sort_order'] ??= 0;
 
-        if ($request->hasFile('image') || $request->boolean('remove_image')) {
-            if ($combo?->image) {
-                Storage::disk('public')->delete($combo->image);
-            }
-            $data['image'] = $request->hasFile('image') ? $request->file('image')->store('combos', 'public') : null;
+        if ($request->hasFile('image')) {
+            $data['image'] = UploadedImage::replace($request->file('image'), 'combos', 'image', $combo?->image);
+        } elseif ($request->boolean('remove_image')) {
+            UploadedImage::delete($combo?->image);
+            $data['image'] = null;
+        } elseif (filled($data['image_url'] ?? null) && $data['image_url'] !== $combo?->image) {
+            UploadedImage::delete($combo?->image);
+            $data['image'] = $data['image_url'];
         } else {
             unset($data['image']);
         }
 
-        unset($data['plans'], $data['remove_image']);
+        unset($data['plans'], $data['image_url'], $data['remove_image']);
 
         return $data;
     }

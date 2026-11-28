@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Currency;
 use App\Models\Concerns\HasSlug;
 use App\Support\Price;
+use App\Support\UploadedImage;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -92,7 +93,11 @@ class Service extends Model
             return null;
         }
 
-        return str_starts_with($this->logo, 'images/') ? asset($this->logo) : Storage::disk('public')->url($this->logo);
+        return match (true) {
+            UploadedImage::isLink($this->logo) => $this->logo,
+            str_starts_with($this->logo, 'images/') => asset($this->logo),
+            default => Storage::disk('public')->url($this->logo),
+        };
     }
 
     /** Inicial para mostrar cuando no hay logo. */

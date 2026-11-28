@@ -8,7 +8,11 @@ use App\Models\Service;
 use App\Models\Setting;
 use App\Models\User;
 use Database\Seeders\CatalogSeeder;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Mockery;
 use Tests\TestCase;
 
 class AdminPanelTest extends TestCase
@@ -87,6 +91,38 @@ class AdminPanelTest extends TestCase
         ])->assertRedirect(route('admin.services.edit', $service));
 
         $this->assertNull($service->plans()->first()->price_cop);
+    }
+
+    public function test_failed_logo_upload_shows_an_error_instead_of_saving_the_service(): void
+    {
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('putFileAs')->andReturn(false);
+        Storage::shouldReceive('disk')->with('public')->andReturn($disk);
+
+        $this->post(route('admin.services.store'), [
+            'name' => 'Vix Premium',
+            'color' => '#000000',
+            'logo' => UploadedFile::fake()->create('vix.png', 10, 'image/png'),
+        ])->assertSessionHasErrors('logo');
+
+        $this->assertDatabaseMissing('services', ['name' => 'Vix Premium']);
+    }
+
+    public function test_service_logo_can_be_a_link_instead_of_an_upload(): void
+    {
+        $link = 'https://cdn.example.com/vix.png';
+
+        $this->post(route('admin.services.store'), ['name' => 'Vix Premium', 'color' => '#ff5a00', 'logo_url' => $link])
+            ->assertRedirect(route('admin.services.edit', 'vix-premium'));
+
+        $service = Service::where('slug', 'vix-premium')->firstOrFail();
+        $this->assertSame($link, $service->logoUrl());
+
+        $this->get(route('admin.services.edit', $service))->assertSee('src="'.$link.'"', false);
+
+        $this->put(route('admin.services.update', $service), ['name' => 'Vix Premium', 'color' => '#ff5a00', 'logo_url' => 'http://inseguro.com/a.png'])
+            ->assertSessionHasErrors(['logo_url' => 'Pega un enlace que empiece por https://']);
+        $this->assertSame($link, $service->fresh()->logo);
     }
 
     public function test_promotion_percent_must_be_between_1_and_100(): void
