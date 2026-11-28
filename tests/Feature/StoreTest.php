@@ -28,7 +28,8 @@ class StoreTest extends TestCase
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('Netflix')
-            ->assertSee('$13.300') // perfil de 12 meses: 159.900 / 12
+            ->assertSee('$15.900') // precio real del plan de 1 mes
+            ->assertDontSee('$13.300') // no el promedio del plan de 12 meses (159.900 / 12)
             ->assertSee('1 USD = $4.000 COP')
             ->assertDontSee('HBO, Warner y DC');
     }

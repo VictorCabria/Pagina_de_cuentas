@@ -61,18 +61,17 @@ class Service extends Model
     }
 
     /**
-     * Plan disponible para mostrar "desde ...": el más barato por mes si se vende por meses,
-     * si no el más barato a secas (se muestra con su periodo real, p. ej. "/año").
+     * Plan disponible para mostrar "desde ...": el plan de 1 mes más barato si se vende por meses
+     * (su precio real, no un promedio de planes largos); si no, el más barato con su periodo ("/año").
      */
     public function cheapestPrice(Currency $currency): ?Price
     {
-        $prices = $this->plans
+        return $this->plans
             ->where('is_available', true)
-            ->map(fn (Plan $plan) => $plan->price($currency));
-
-        return $this->sellsMonthly()
-            ? $prices->sortBy(fn (Price $price) => $price->perMonth())->first()
-            : $prices->sortBy(fn (Price $price) => $price->final)->first();
+            ->when($this->sellsMonthly(), fn ($plans) => $plans->where('duration_months', 1))
+            ->map(fn (Plan $plan) => $plan->price($currency))
+            ->sortBy(fn (Price $price) => $price->final)
+            ->first();
     }
 
     /** Tiene un plan de 1 mes disponible: tiene sentido mostrar el precio "/mes". */
