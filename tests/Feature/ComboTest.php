@@ -9,11 +9,7 @@ use App\Models\Service;
 use App\Models\Setting;
 use App\Models\User;
 use Database\Seeders\CatalogSeeder;
-use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
-use Mockery;
 use Tests\TestCase;
 
 class ComboTest extends TestCase
@@ -82,25 +78,6 @@ class ComboTest extends TestCase
         $this->assertNull($item->plan_id);
         $this->assertSame('Combo Diamante – Incluye Netflix y Spotify (1 mes) x2', $item->summary());
         $this->assertSame('22900.00', $item->unit_price);
-    }
-
-    public function test_failed_image_upload_keeps_the_combo_image_and_shows_an_error(): void
-    {
-        $this->actingAs(User::factory()->create());
-        $this->combo->update(['image' => 'combos/actual.png']);
-
-        $disk = Mockery::mock(Filesystem::class);
-        $disk->shouldReceive('putFileAs')->andReturn(false);
-        $disk->shouldNotReceive('delete');
-        Storage::shouldReceive('disk')->with('public')->andReturn($disk);
-
-        $this->put(route('admin.combos.update', $this->combo), [
-            'name' => 'Combo Diamante', 'price_usd' => 5, 'duration_months' => 1,
-            'plans' => $this->combo->plans->pluck('id')->all(),
-            'image' => UploadedFile::fake()->create('combo.png', 10, 'image/png'),
-        ])->assertSessionHasErrors('image');
-
-        $this->assertSame('combos/actual.png', $this->combo->fresh()->image);
     }
 
     public function test_combo_image_can_be_a_link_instead_of_an_upload(): void

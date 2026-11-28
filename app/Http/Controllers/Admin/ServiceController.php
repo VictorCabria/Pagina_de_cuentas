@@ -91,7 +91,6 @@ class ServiceController extends Controller
             'features' => ['nullable', 'string', 'max:2000'],
             'color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:65000'],
-            'logo' => ['nullable', 'image', 'max:2048'],
             'logo_url' => ['nullable', 'url:https', 'max:255'],
             'remove_logo' => ['nullable', 'boolean'],
         ], [
@@ -109,16 +108,12 @@ class ServiceController extends Controller
         $data['is_featured'] = $request->boolean('is_featured');
         $data['sort_order'] ??= 0;
 
-        if ($request->hasFile('logo')) {
-            $data['logo'] = UploadedImage::replace($request->file('logo'), 'logos', 'logo', $service?->logo);
-        } elseif ($request->boolean('remove_logo')) {
+        if ($request->boolean('remove_logo')) {
             UploadedImage::delete($service?->logo);
             $data['logo'] = null;
         } elseif (filled($data['logo_url'] ?? null) && $data['logo_url'] !== $service?->logo) {
             UploadedImage::delete($service?->logo);
             $data['logo'] = $data['logo_url'];
-        } else {
-            unset($data['logo']);
         }
 
         unset($data['logo_url'], $data['remove_logo']);

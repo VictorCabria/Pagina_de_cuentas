@@ -93,7 +93,6 @@ class ComboController extends Controller
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:65000'],
             'plans' => ['required', 'array', 'min:2'],
             'plans.*' => ['integer', 'exists:plans,id'],
-            'image' => ['nullable', 'image', 'max:4096'],
             'image_url' => ['nullable', 'url:https', 'max:255'],
             'remove_image' => ['nullable', 'boolean'],
         ], [
@@ -107,16 +106,12 @@ class ComboController extends Controller
         $data['is_featured'] = $request->boolean('is_featured');
         $data['sort_order'] ??= 0;
 
-        if ($request->hasFile('image')) {
-            $data['image'] = UploadedImage::replace($request->file('image'), 'combos', 'image', $combo?->image);
-        } elseif ($request->boolean('remove_image')) {
+        if ($request->boolean('remove_image')) {
             UploadedImage::delete($combo?->image);
             $data['image'] = null;
         } elseif (filled($data['image_url'] ?? null) && $data['image_url'] !== $combo?->image) {
             UploadedImage::delete($combo?->image);
             $data['image'] = $data['image_url'];
-        } else {
-            unset($data['image']);
         }
 
         unset($data['plans'], $data['image_url'], $data['remove_image']);

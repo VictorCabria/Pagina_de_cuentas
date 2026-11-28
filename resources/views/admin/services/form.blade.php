@@ -1,5 +1,5 @@
 <x-layouts.admin :title="$service->exists ? $service->name : 'Nuevo servicio'">
-    <form method="POST" enctype="multipart/form-data"
+    <form method="POST"
           action="{{ $service->exists ? route('admin.services.update', $service) : route('admin.services.store') }}"
           class="card space-y-5">
         @csrf
@@ -33,18 +33,15 @@
         </div>
 
         <div>
-            <label for="logo" class="form-label">Logo</label>
-            <div class="flex items-center gap-4">
+            <div class="flex items-end gap-4">
                 @if ($service->exists)
                     <x-service-logo :service="$service" class="size-14 text-xl" />
                 @endif
-                <input id="logo" name="logo" type="file" accept="image/*" class="form-input">
+                <x-field name="logo_url" label="Enlace del logo" type="url" class="flex-1"
+                         :value="App\Support\UploadedImage::isLink($service->logo) ? $service->logo : null"
+                         placeholder="https://…/logo.png" />
             </div>
-            <p class="form-hint">PNG o SVG con fondo transparente, máx. 2 MB.</p>
-            @error('logo')<p class="mt-1 text-xs text-rose-400">{{ $message }}</p>@enderror
-            <x-field name="logo_url" label="…o pega el enlace del logo" type="url" class="mt-3"
-                     :value="App\Support\UploadedImage::isLink($service->logo) ? $service->logo : null"
-                     placeholder="https://…/logo.png" hint="Clic derecho sobre una imagen → «Copiar dirección de la imagen»." />
+            <p class="form-hint">Clic derecho sobre una imagen → «Copiar dirección de la imagen». PNG o SVG cuadrado, idealmente con fondo transparente.</p>
             @if ($service->logo)
                 <label class="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" name="remove_logo" value="1"> Quitar logo</label>
             @endif
