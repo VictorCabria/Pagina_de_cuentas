@@ -37,7 +37,7 @@
                 @endif
 
                 <div class="mt-8 grid grid-cols-3 gap-3 border-t border-white/10 pt-6 text-center text-xs">
-                    <div class="rounded-xl bg-white/5 p-3"><p class="font-semibold text-white">Entrega</p><p>en minutos</p></div>
+                    <div class="rounded-xl bg-white/5 p-3"><p class="font-semibold text-white">Entrega</p><p>manual, máx. 1 hora</p></div>
                     <div class="rounded-xl bg-white/5 p-3"><p class="font-semibold text-white">Garantía</p><p>todo el periodo</p></div>
                     <div class="rounded-xl bg-white/5 p-3"><p class="font-semibold text-white">Soporte</p><p>por WhatsApp</p></div>
                 </div>
@@ -116,7 +116,7 @@
                                 Pedir ahora
                             </button>
                         </div>
-                        <p class="mt-3 text-center text-xs text-slate-500">Sin pagos en línea: envías tu pedido por WhatsApp y te pasamos los datos de pago.</p>
+                        <p class="mt-3 text-center text-xs text-slate-500">Sin pagos en línea: envías tu pedido por WhatsApp y te pasamos los datos de pago. Entrega manual en máximo 1 hora.</p>
                     @else
                         <p class="text-center text-sm font-medium text-slate-400">Sin cupos disponibles por ahora. Vuelve pronto.</p>
                     @endif

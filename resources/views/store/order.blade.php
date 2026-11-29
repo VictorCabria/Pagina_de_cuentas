@@ -16,6 +16,14 @@
                 Enviar pedido por WhatsApp
             </a>
             <p class="mt-3 text-xs text-slate-500">¿No se abrió WhatsApp? Toca el botón de arriba.</p>
+
+            <div class="mx-auto mt-6 flex max-w-md gap-3 rounded-2xl bg-amber-400/10 px-4 py-3 text-left ring-1 ring-amber-400/30">
+                <span class="text-lg" aria-hidden="true">⏱️</span>
+                <p class="text-xs text-amber-100">
+                    <strong class="block text-sm text-amber-300">Entrega manual en máximo 1 hora</strong>
+                    Cuando confirmemos tu pago, te enviamos tus cuentas por este mismo chat en máximo 1 hora.
+                </p>
+            </div>
         </div>
 
         <div class="mt-6 rounded-3xl bg-shop-card p-6 ring-1 ring-white/10 sm:p-7">

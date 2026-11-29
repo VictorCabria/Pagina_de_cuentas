@@ -102,6 +102,14 @@
                         </div>
                     </div>
 
+                    <div class="mt-5 flex gap-3 rounded-2xl bg-amber-400/10 px-4 py-3 ring-1 ring-amber-400/30">
+                        <span class="text-lg" aria-hidden="true">⏱️</span>
+                        <p class="text-xs text-amber-100">
+                            <strong class="block text-sm text-amber-300">Entrega manual en máximo 1 hora</strong>
+                            Una persona prepara y te envía tus cuentas por WhatsApp en máximo 1 hora después de confirmar tu pago.
+                        </p>
+                    </div>
+
                     @if ($canOrder)
                         <button data-cart-submit @disabled(! $lines->contains->isPurchasable())
                                 class="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-[#25d366] px-6 py-4 font-bold text-white shadow-lg shadow-[#25d366]/25 transition hover:-translate-y-0.5 hover:bg-[#1ebe5b] disabled:pointer-events-none disabled:opacity-40">
@@ -115,7 +123,7 @@
                     <ol class="mt-6 space-y-2 border-t border-white/10 pt-5 text-xs text-slate-400">
                         <li><span class="font-semibold text-cyan-300">1.</span> Se crea tu orden con un número.</li>
                         <li><span class="font-semibold text-cyan-300">2.</span> Se abre WhatsApp con el pedido ya escrito: solo dale enviar.</li>
-                        <li><span class="font-semibold text-cyan-300">3.</span> Te respondemos con los datos de pago y, al pagar, te entregamos tus accesos.</li>
+                        <li><span class="font-semibold text-cyan-300">3.</span> Te respondemos con los datos de pago y, al pagar, te entregamos tus accesos en máximo 1 hora.</li>
                     </ol>
                 </form>
             </div>

@@ -22,7 +22,7 @@
                         <a href="#como-funciona" class="rounded-full px-7 py-3.5 text-sm font-semibold ring-1 ring-white/40 transition hover:bg-white/10">Cómo funciona</a>
                     </div>
                     <dl class="mt-10 grid max-w-md grid-cols-3 gap-4 text-sm">
-                        <div><dt class="text-cyan-50/60">Entrega</dt><dd class="font-semibold">En minutos</dd></div>
+                        <div><dt class="text-cyan-50/60">Entrega</dt><dd class="font-semibold">Máx. 1 hora</dd></div>
                         <div><dt class="text-cyan-50/60">Garantía</dt><dd class="font-semibold">Todo el plan</dd></div>
                         <div><dt class="text-cyan-50/60">Pagas en</dt><dd class="font-semibold">COP o USD</dd></div>
                     </dl>
@@ -116,7 +116,7 @@
     <section class="mx-auto max-w-7xl px-4 pt-20 sm:px-6">
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             @foreach ([
-                ['Entrega rápida', 'Recibes tus accesos por WhatsApp en minutos después de confirmar el pago.', 'M13 2 3 14h9l-1 8 10-12h-9l1-8Z'],
+                ['Entrega en máximo 1 hora', 'La entrega es manual: recibes tus cuentas por WhatsApp en máximo 1 hora después de confirmar el pago.', 'M13 2 3 14h9l-1 8 10-12h-9l1-8Z'],
                 ['Garantía total', 'Si algo falla durante tu plan, lo resolvemos o te reponemos el acceso.', 'M12 2 4 5v6c0 5 3.4 9.6 8 11 4.6-1.4 8-6 8-11V5l-8-3Zm-1.2 13.6-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4-6 6Z'],
                 ['Precio justo', 'Pagas una fracción del precio oficial. En pesos con la tasa real del día.', 'M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm1 17.9V20h-2v-1.1c-1.7-.3-3-1.4-3.1-3h2c.1.9.9 1.5 2.1 1.5 1.3 0 2-.6 2-1.4 0-.8-.6-1.2-2.2-1.6-2.1-.5-3.4-1.2-3.4-3 0-1.4 1.1-2.5 2.6-2.8V7h2v1.1c1.6.3 2.6 1.4 2.7 2.8h-2c-.1-.8-.7-1.3-1.8-1.3-1.1 0-1.7.5-1.7 1.2 0 .7.6 1.1 2.2 1.5 2.2.5 3.4 1.3 3.4 3.1 0 1.5-1.1 2.6-2.8 2.9Z'],
                 ['Soporte humano', 'Te atiende una persona real por WhatsApp, antes y después de comprar.', 'M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm-4 8.5h8v1.5H8v-1.5Zm0 3h5.5V15H8v-1.5Zm0-6h8V9H8V7.5Z'],
@@ -162,7 +162,7 @@
         <div class="mt-10 space-y-3">
             @foreach ([
                 ['¿Es seguro comprar aquí?', 'Sí. Cada plan tiene garantía durante todo el periodo: si el acceso deja de funcionar, lo reponemos sin costo.'],
-                ['¿Cuánto tarda la entrega?', 'Normalmente unos minutos después de confirmar tu pago, dentro del horario de atención.'],
+                ['¿Cuánto tarda la entrega?', 'La entrega es manual: te enviamos tus cuentas en máximo 1 hora después de confirmar tu pago, dentro del horario de atención.'],
                 ['¿Qué tasa usan para los precios en pesos?', 'La tasa de mercado del dólar del día (la misma que ves en Google), actualizada cada hora. Puedes ver los precios en COP o USD con el selector de arriba.'],
                 ['¿Cómo pago?', 'Al pedir por WhatsApp te compartimos los medios de pago disponibles en Colombia y Panamá.'],
                 ['¿Puedo renovar mi plan?', 'Sí. Escríbenos antes de que termine y lo renovamos manteniendo tu perfil.'],
