@@ -4,6 +4,8 @@
     $storeName = \App\Models\Setting::get('store_name');
     $whatsapp = \App\Models\Setting::get('whatsapp');
     $whatsappDisplay = \App\Support\Phone::format($whatsapp);
+    $businessHours = \App\Support\BusinessHours::fromSettings();
+    $isOpen = $businessHours->isOpen();
     $rate = app(\App\Support\ExchangeRate::class)->current();
     $cartCount = app(\App\Support\Cart::class)->count();
 @endphp
@@ -31,9 +33,18 @@
                 Dólar hoy: <strong class="font-semibold text-white">1 USD = {{ \App\Enums\Currency::COP->format($rate) }} COP</strong>
                 <span class="hidden sm:inline">· tasa de mercado actualizada cada hora</span>
             </p>
-            @if ($whatsapp)
-                <a href="https://wa.me/{{ $whatsapp }}" target="_blank" rel="noopener" class="hidden font-medium hover:text-white sm:block">Soporte por WhatsApp</a>
-            @endif
+            <div class="flex shrink-0 items-center gap-3">
+                <p class="flex items-center gap-2">
+                    <span @class(['inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-bold', 'bg-emerald-400/15 text-emerald-300' => $isOpen, 'bg-rose-400/15 text-rose-300' => ! $isOpen])>
+                        <span @class(['size-1.5 rounded-full', 'animate-pulse bg-emerald-400' => $isOpen, 'bg-rose-400' => ! $isOpen])></span>
+                        {{ $isOpen ? 'Abierto' : 'Cerrado' }}
+                    </span>
+                    <span><span class="hidden sm:inline">Atención</span> <strong class="font-semibold text-white">{{ $businessHours->label() }}</strong></span>
+                </p>
+                @if ($whatsapp)
+                    <a href="https://wa.me/{{ $whatsapp }}" target="_blank" rel="noopener" class="hidden font-medium hover:text-white md:block">· Soporte por WhatsApp</a>
+                @endif
+            </div>
         </div>
     </div>
 
@@ -121,12 +132,13 @@
                 @else
                     <p class="mt-3">Muy pronto tendremos atención por WhatsApp.</p>
                 @endif
+                <p class="mt-4">🕗 Horario de atención: <span class="font-semibold text-white">{{ $businessHours->label() }}</span>, todos los días.</p>
             </div>
         </div>
         <div class="border-t border-white/10 py-5 text-center text-xs">© {{ date('Y') }} {{ $storeName }}. Todos los derechos reservados.</div>
     </footer>
     @if ($whatsapp)
-        <x-whatsapp-widget :number="$whatsapp" :display="$whatsappDisplay" :store-name="$storeName" />
+        <x-whatsapp-widget :number="$whatsapp" :display="$whatsappDisplay" :store-name="$storeName" :hours="$businessHours->label()" :is-open="$isOpen" />
     @endif
 </body>
 </html>

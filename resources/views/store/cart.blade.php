@@ -107,6 +107,7 @@
                         <p class="text-xs text-amber-100">
                             <strong class="block text-sm text-amber-300">Entrega manual en máximo 1 hora</strong>
                             Una persona prepara y te envía tus cuentas por WhatsApp en máximo 1 hora después de confirmar tu pago.
+                            <span class="mt-1 block">🕗 Horario de atención: <strong>{{ \App\Support\BusinessHours::fromSettings()->label() }}</strong>.</span>
                         </p>
                     </div>
 

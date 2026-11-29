@@ -24,6 +24,8 @@ class Setting extends Model
         'rate_updated_at' => '',
         'default_currency' => 'COP',
         'whatsapp' => '',
+        'business_open' => '08:00',
+        'business_close' => '23:00',
         'alert_days' => '3',
         'reminder_time' => '18:00',
         'reminder_template' => "Hola {nombre}. Le recordamos que su perfil {plataforma} {perfil} vence en {dias} días, el {fecha} a las {hora}.\n\n✅ Si continúa, favor realizar el pago ANTES de la FECHA/HORA de corte.\n✅ Si NO continúa, agradecemos informarlo.\n\nPor favor confirmar. Gracias.",

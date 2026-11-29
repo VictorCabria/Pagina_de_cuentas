@@ -29,12 +29,16 @@ class SettingsController extends Controller
             'usd_to_cop' => ['exclude_unless:rate_mode,manual', 'required', 'numeric', 'min:1', 'max:100000'],
             'default_currency' => ['required', Rule::enum(Currency::class)],
             'whatsapp' => ['nullable', 'regex:/^\+?[0-9 ]{7,20}$/'],
+            'business_open' => ['required', 'date_format:H:i'],
+            'business_close' => ['required', 'date_format:H:i'],
             'alert_days' => ['nullable', 'integer', 'min:0', 'max:30'],
             'reminder_time' => ['nullable', 'date_format:H:i'],
             'reminder_template' => ['nullable', 'string', 'max:1500'],
         ], [
             'whatsapp.regex' => 'Escribe solo números con el indicativo, p. ej. +57 300 123 4567.',
             'reminder_time.date_format' => 'Escribe la hora como 18:00.',
+            'business_open.date_format' => 'Escribe la hora como 08:00.',
+            'business_close.date_format' => 'Escribe la hora como 23:00.',
         ]);
 
         $data['whatsapp'] = preg_replace('/\D/', '', $data['whatsapp'] ?? '');

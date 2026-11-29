@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Promotion;
 use App\Models\Service;
 use App\Models\Setting;
+use Carbon\CarbonImmutable;
 use Database\Seeders\CatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -86,6 +87,15 @@ class StoreTest extends TestCase
             ->assertSee('¡Hola! 👋 ¿Tienes dudas?')
             ->assertSee('+57 300 123 4567')
             ->assertSee('https://wa.me/573001234567?text=', false);
+    }
+
+    public function test_store_shows_open_during_business_hours_and_closed_outside_them(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 10:00', 'America/Bogota'));
+        $this->get(route('home'))->assertSee('8:00 a. m. a 11:00 p. m.')->assertSee('Abierto')->assertDontSee('Cerrado');
+
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 23:30', 'America/Bogota'));
+        $this->get(route('home'))->assertSee('Cerrado')->assertDontSee('Abierto');
     }
 
     public function test_no_support_button_without_whatsapp(): void

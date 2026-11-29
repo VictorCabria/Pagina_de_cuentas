@@ -153,7 +153,11 @@ class AdminPanelTest extends TestCase
     {
         $this->put(route('admin.settings.update'), [
             'store_name' => 'Mi tienda', 'rate_mode' => 'manual', 'usd_to_cop' => '4100', 'default_currency' => 'USD', 'whatsapp' => '+57 300 123 4567',
+            'business_open' => '09:00', 'business_close' => '18:00',
         ])->assertRedirect(route('admin.settings.edit'));
+
+        $this->assertSame('09:00', Setting::get('business_open'));
+        $this->assertSame('18:00', Setting::get('business_close'));
 
         $this->assertSame('4100', Setting::get('usd_to_cop'));
         $this->assertSame('USD', Setting::get('default_currency'));

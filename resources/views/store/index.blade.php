@@ -162,7 +162,7 @@
         <div class="mt-10 space-y-3">
             @foreach ([
                 ['¿Es seguro comprar aquí?', 'Sí. Cada plan tiene garantía durante todo el periodo: si el acceso deja de funcionar, lo reponemos sin costo.'],
-                ['¿Cuánto tarda la entrega?', 'La entrega es manual: te enviamos tus cuentas en máximo 1 hora después de confirmar tu pago, dentro del horario de atención.'],
+                ['¿Cuánto tarda la entrega?', 'La entrega es manual: te enviamos tus cuentas en máximo 1 hora después de confirmar tu pago, dentro del horario de atención ('.\App\Support\BusinessHours::fromSettings()->label().').'],
                 ['¿Qué tasa usan para los precios en pesos?', 'La tasa de mercado del dólar del día (la misma que ves en Google), actualizada cada hora. Puedes ver los precios en COP o USD con el selector de arriba.'],
                 ['¿Cómo pago?', 'Al pedir por WhatsApp te compartimos los medios de pago disponibles en Colombia y Panamá.'],
                 ['¿Puedo renovar mi plan?', 'Sí. Escríbenos antes de que termine y lo renovamos manteniendo tu perfil.'],

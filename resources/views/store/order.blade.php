@@ -22,6 +22,7 @@
                 <p class="text-xs text-amber-100">
                     <strong class="block text-sm text-amber-300">Entrega manual en máximo 1 hora</strong>
                     Cuando confirmemos tu pago, te enviamos tus cuentas por este mismo chat en máximo 1 hora.
+                    <span class="mt-1 block">🕗 Horario de atención: <strong>{{ \App\Support\BusinessHours::fromSettings()->label() }}</strong>.</span>
                 </p>
             </div>
         </div>

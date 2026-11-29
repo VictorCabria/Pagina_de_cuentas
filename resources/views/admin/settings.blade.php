@@ -49,6 +49,13 @@
         <x-field name="whatsapp" label="WhatsApp de ventas" :value="$settings['whatsapp']" placeholder="+57 300 123 4567"
                  hint="Con indicativo del país. Los pedidos llegarán a este número." />
 
+        <div class="grid gap-5 sm:grid-cols-2">
+            <x-field name="business_open" label="Abrimos a las" type="time" :value="$settings['business_open']" required
+                     hint="Hora de Colombia. La tienda muestra «Abierto» o «Cerrado» según la hora." />
+            <x-field name="business_close" label="Cerramos a las" type="time" :value="$settings['business_close']" required
+                     hint="Si es menor que la apertura, el horario pasa la medianoche." />
+        </div>
+
         <fieldset id="alertas" class="space-y-5 border-t border-ink-700 pt-5">
             <legend class="sr-only">Recordatorios de vencimiento</legend>
             <div>
