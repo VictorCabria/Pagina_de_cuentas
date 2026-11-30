@@ -93,7 +93,7 @@ class Service extends Model
         }
 
         return match (true) {
-            UploadedImage::isLink($this->logo) => $this->logo,
+            UploadedImage::isLink($this->logo) => UploadedImage::bundledPath($this->logo) ?? $this->logo,
             str_starts_with($this->logo, 'images/') => '/'.$this->logo,
             default => Storage::disk('public')->url($this->logo),
         };

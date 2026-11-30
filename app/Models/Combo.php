@@ -89,7 +89,7 @@ class Combo extends Model implements Sellable
     {
         return match (true) {
             blank($this->image) => null,
-            UploadedImage::isLink($this->image) => $this->image,
+            UploadedImage::isLink($this->image) => UploadedImage::bundledPath($this->image) ?? $this->image,
             default => Storage::disk('public')->url($this->image),
         };
     }

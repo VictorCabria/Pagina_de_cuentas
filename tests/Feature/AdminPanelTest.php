@@ -113,6 +113,13 @@ class AdminPanelTest extends TestCase
         $this->assertSame('/images/services/netflix.svg', $service->logoUrl());
     }
 
+    public function test_link_to_a_bundled_logo_on_an_old_domain_uses_the_current_domain(): void
+    {
+        $service = Service::factory()->create(['logo' => 'https://dominio-viejo.example.com/images/services/netflix.svg']);
+
+        $this->assertSame('/images/services/netflix.svg', $service->logoUrl());
+    }
+
     public function test_service_logo_can_be_a_link_instead_of_an_upload(): void
     {
         $link = 'https://cdn.example.com/vix.png';

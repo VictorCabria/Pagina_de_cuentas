@@ -22,4 +22,19 @@ final class UploadedImage
     {
         return filled($path) && preg_match('#^https?://#i', $path) === 1;
     }
+
+    /**
+     * Enlace absoluto a una imagen incluida en el proyecto (p. ej. guardado con un dominio anterior):
+     * devuelve la ruta relativa "/images/..." para que cargue en el dominio actual.
+     */
+    public static function bundledPath(string $link): ?string
+    {
+        $path = (string) parse_url($link, PHP_URL_PATH);
+
+        if (str_starts_with($path, '/images/') && is_file(public_path(ltrim($path, '/')))) {
+            return $path;
+        }
+
+        return null;
+    }
 }
