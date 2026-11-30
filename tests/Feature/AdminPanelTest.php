@@ -104,6 +104,15 @@ class AdminPanelTest extends TestCase
         $this->put(route('admin.plans.update', $saved), [...$plan, 'price_usd' => '9'])->assertSessionHasNoErrors();
     }
 
+    public function test_bundled_service_logo_uses_a_relative_path_so_it_works_on_any_domain(): void
+    {
+        config(['app.url' => 'https://dominio-viejo.example.com']);
+
+        $service = Service::factory()->create(['logo' => 'images/services/netflix.svg']);
+
+        $this->assertSame('/images/services/netflix.svg', $service->logoUrl());
+    }
+
     public function test_service_logo_can_be_a_link_instead_of_an_upload(): void
     {
         $link = 'https://cdn.example.com/vix.png';
