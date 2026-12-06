@@ -43,4 +43,16 @@ return [
         'secret' => env('CRON_SECRET'),
     ],
 
+    /*
+    | Recordatorios automáticos por la API oficial de WhatsApp (Meta).
+    | Sin token o sin ID del número, no se envía nada y queda el botón manual.
+    */
+    'whatsapp' => [
+        'token' => env('WHATSAPP_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'reminder_template' => env('WHATSAPP_REMINDER_TEMPLATE', 'recordatorio_vencimiento'),
+        'language' => env('WHATSAPP_TEMPLATE_LANGUAGE', 'es'),
+        'version' => env('WHATSAPP_API_VERSION', 'v23.0'),
+    ],
+
 ];

@@ -21,7 +21,10 @@ class Phone
         };
     }
 
-    /** Solo dígitos; un celular colombiano de 10 dígitos recibe el indicativo 57. */
+    /**
+     * Solo dígitos; sin indicativo, un celular colombiano (10 dígitos, empieza en 3)
+     * recibe el 57 y uno panameño (8 dígitos, empieza en 6) recibe el 507.
+     */
     public static function normalize(?string $phone): ?string
     {
         $digits = preg_replace('/\D/', '', (string) $phone);
@@ -30,6 +33,10 @@ class Phone
             return null;
         }
 
-        return strlen($digits) === 10 && str_starts_with($digits, '3') ? '57'.$digits : $digits;
+        return match (true) {
+            strlen($digits) === 10 && str_starts_with($digits, '3') => '57'.$digits,
+            strlen($digits) === 8 && str_starts_with($digits, '6') => '507'.$digits,
+            default => $digits,
+        };
     }
 }

@@ -36,6 +36,15 @@ class CartAndOrderTest extends TestCase
         return $this->post(route('orders.store'), $customer);
     }
 
+    public function test_panamanian_number_without_country_code_gets_507(): void
+    {
+        $this->post(route('cart.store'), ['plan_id' => $this->netflixMonth->id]);
+
+        $this->checkout(['customer_name' => 'Ana', 'customer_phone' => '6958-8815']);
+
+        $this->assertSame('50769588815', Order::sole()->customer_phone);
+    }
+
     public function test_adding_a_plan_shows_it_in_the_cart_with_its_total(): void
     {
         $this->post(route('cart.store'), ['plan_id' => $this->netflixMonth->id])

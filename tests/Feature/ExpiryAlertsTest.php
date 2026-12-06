@@ -6,6 +6,7 @@ use App\Models\Service;
 use App\Models\Setting;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Support\ExpiryAlerts;
 use Database\Seeders\CatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -78,6 +79,110 @@ class ExpiryAlertsTest extends TestCase
 
         Http::assertNothingSent();
         $this->assertCount(1, $this->admin->fresh()->notifications);
+    }
+
+    private function configureWhatsApp(string $phone1 = '57 3506241755', string $phone2 = ''): void
+    {
+        config(['services.whatsapp' => [
+            'token' => 'token-de-prueba',
+            'phone_number_id' => '1234567890',
+            'reminder_template' => 'recordatorio_vencimiento',
+            'language' => 'es',
+            'version' => 'v23.0',
+        ]]);
+        Setting::put(['reminder_phone_1' => $phone1, 'reminder_phone_2' => $phone2]);
+    }
+
+    public function test_whatsapp_alert_goes_once_to_the_team_numbers_and_never_to_the_customer(): void
+    {
+        $this->configureWhatsApp('57 3506241755', '507 69588815');
+        $this->travelTo('2026-11-17 15:00'); // 10:00 a. m. en Colombia, dentro del horario
+        Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.1']]])]);
+        $this->subscription('2026-11-19', 'Laura')->update(['customer_phone' => '573001112233']);
+        $this->subscription('2026-11-19', 'Sin Telefono')->update(['customer_phone' => null]);
+        $this->subscription('2027-01-30', 'Lejos')->update(['customer_phone' => '573004445566']);
+
+        $this->artisan('cuentas:avisar');
+        $this->artisan('cuentas:avisar');
+
+        Http::assertSentCount(4); // 2 cuentas por vencer × 2 números del equipo
+        Http::assertNotSent(fn ($request) => in_array($request['to'], ['573001112233', '573004445566'], true));
+        foreach (['573506241755', '50769588815'] as $teamPhone) {
+            Http::assertSent(fn ($request) => $request->url() === 'https://graph.facebook.com/v23.0/1234567890/messages'
+                && $request->hasHeader('Authorization', 'Bearer token-de-prueba')
+                && $request['to'] === $teamPhone
+                && $request['template']['name'] === 'recordatorio_vencimiento'
+                && array_column($request['template']['components'][0]['parameters'], 'text') === [
+                    'NETFLIX PIXEL', 'Laura', 'jueves, 19 de noviembre a las 6.00pm', '+57 300 111 2233',
+                ]);
+        }
+
+        $this->actingAs($this->admin)->get(route('admin.subscriptions.index'))
+            ->assertSee('✓ Aviso enviado al equipo por WhatsApp');
+    }
+
+    public function test_no_whatsapp_alert_is_sent_without_team_numbers(): void
+    {
+        $this->configureWhatsApp('', '');
+        $this->travelTo('2026-11-17 15:00');
+        Http::fake();
+        $this->subscription('2026-11-19', 'Laura')->update(['customer_phone' => '573001112233']);
+
+        $this->artisan('cuentas:avisar');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_whatsapp_alert_waits_for_business_hours(): void
+    {
+        $this->configureWhatsApp();
+        Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.1']]])]);
+        $this->subscription('2026-11-19', 'Laura');
+
+        $this->artisan('cuentas:avisar'); // 4:00 a. m. en Colombia
+        Http::assertNothingSent();
+
+        $this->travelTo('2026-11-17 13:00'); // 8:00 a. m., abre la tienda
+        $this->artisan('cuentas:avisar');
+        Http::assertSentCount(1);
+    }
+
+    public function test_failed_whatsapp_alert_is_retried_on_the_next_check(): void
+    {
+        $this->configureWhatsApp();
+        $this->travelTo('2026-11-17 15:00');
+        Http::fake(['graph.facebook.com/*' => Http::sequence()
+            ->push(['error' => ['message' => 'Template not approved']], 400)
+            ->push(['messages' => [['id' => 'wamid.1']]])]);
+        $subscription = $this->subscription('2026-11-19', 'Laura');
+
+        $this->artisan('cuentas:avisar')->assertSuccessful();
+        $this->assertFalse($subscription->fresh()->reminderWasSent());
+
+        $this->artisan('cuentas:avisar');
+        $this->assertTrue($subscription->fresh()->reminderWasSent());
+        Http::assertSentCount(2);
+    }
+
+    public function test_team_numbers_are_saved_from_settings_with_their_country_code(): void
+    {
+        $settings = [
+            'store_name' => 'Mi tienda', 'rate_mode' => 'manual', 'usd_to_cop' => '4100', 'default_currency' => 'COP',
+            'business_open' => '08:00', 'business_close' => '23:00',
+        ];
+
+        $this->actingAs($this->admin)->put(route('admin.settings.update'), $settings + [
+            'alert_phone_1_code' => '+57', 'alert_phone_1_number' => '350 624 1755',
+            'alert_phone_2_code' => '+507', 'alert_phone_2_number' => '6958-8815',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('57 3506241755', Setting::get('reminder_phone_1'));
+        $this->assertSame('507 69588815', Setting::get('reminder_phone_2'));
+        $this->assertSame(['573506241755', '50769588815'], app(ExpiryAlerts::class)->recipients());
+        $this->get(route('admin.settings.edit'))->assertSee('value="+507"', false)->assertSee('value="69588815"', false);
+
+        $this->put(route('admin.settings.update'), $settings + ['alert_phone_1_number' => '350 624 1755'])
+            ->assertSessionHasErrors('alert_phone_1_code');
     }
 
     public function test_reminder_message_uses_the_template_with_the_customer_data(): void

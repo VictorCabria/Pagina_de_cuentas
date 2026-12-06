@@ -61,6 +61,12 @@
             <div>
                 <p class="font-semibold text-mist-100">⏰ Cuentas por vencer y recordatorios a clientes</p>
                 <p class="form-hint">Cuando a una cuenta le falten estos días, sale la alerta 🔔 en el panel con un botón verde de WhatsApp: al tocarlo se le abre el chat al cliente con este mensaje.</p>
+                @inject('whatsAppCloud', 'App\Support\WhatsAppCloud')
+                @if ($whatsAppCloud->isConfigured())
+                    <p class="form-hint text-emerald-400">✓ API de WhatsApp conectada: el aviso de cada cuenta por vencer les llega solo a los dos números de abajo, en horario de atención. Al cliente no se le envía nada automático.</p>
+                @else
+                    <p class="form-hint">Avisos por WhatsApp apagados: falta conectar la API de WhatsApp de Meta en el .env.</p>
+                @endif
             </div>
 
             <div class="grid gap-5 sm:grid-cols-2">
@@ -68,6 +74,20 @@
                          hint="Días antes del vencimiento." />
                 <x-field name="reminder_time" label="Hora de corte" type="time" :value="$settings['reminder_time']"
                          hint="La hora que se le dice al cliente en el mensaje." />
+            </div>
+
+            <div>
+                <p class="form-label">Números que reciben los avisos</p>
+                <p class="form-hint">Los avisos de todas las cuentas por vencer les llegan a estos dos números. Vacíos = no se envía ningún aviso automático.</p>
+                @foreach ([1 => ['+57', '350 624 1755'], 2 => ['+507', '6958 8815']] as $slot => [$codeExample, $numberExample])
+                    @php([$savedCode, $savedNumber] = array_pad(explode(' ', (string) $settings["reminder_phone_{$slot}"], 2), 2, ''))
+                    <div class="mt-3 grid grid-cols-[7rem_1fr] gap-3">
+                        <x-field name="alert_phone_{{ $slot }}_code" label="Indicativo" :value="$savedCode !== '' ? '+'.$savedCode : ''"
+                                 placeholder="{{ $codeExample }}" inputmode="tel" />
+                        <x-field name="alert_phone_{{ $slot }}_number" label="Número {{ $slot }}" :value="$savedNumber"
+                                 placeholder="{{ $numberExample }}" inputmode="tel" />
+                    </div>
+                @endforeach
             </div>
 
             <x-field name="reminder_template" label="Mensaje de recordatorio" type="textarea" rows="8" :value="$settings['reminder_template']"

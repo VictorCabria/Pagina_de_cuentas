@@ -33,6 +33,7 @@ class Subscription extends Model
             'starts_on' => 'date',
             'expires_on' => 'date',
             'expiry_alerted_for' => 'date',
+            'reminder_sent_for' => 'date',
         ];
     }
 
@@ -137,24 +138,62 @@ class Subscription extends Model
     }
 
     /**
+     * Datos del recordatorio que se ponen en el mensaje.
+     *
+     * @return array{nombre: string, plataforma: string, perfil: string, dias: string, fecha: string, hora: string}
+     */
+    public function reminderValues(): array
+    {
+        $cutoff = Carbon::createFromFormat('H:i', Setting::get('reminder_time') ?: '18:00');
+
+        return [
+            'nombre' => $this->customer_name,
+            'plataforma' => mb_strtoupper($this->service->name),
+            'perfil' => (string) $this->profile_name,
+            'dias' => (string) max(0, $this->daysLeft()),
+            'fecha' => $this->expires_on->locale('es')->isoFormat('dddd, D [de] MMMM'),
+            'hora' => $cutoff->format('g.i').$cutoff->format('a'),
+        ];
+    }
+
+    /**
      * Recordatorio de vencimiento para el cliente, con la plantilla de Ajustes.
      * Marcadores: {nombre} {plataforma} {perfil} {dias} {fecha} {hora}.
      */
     public function reminderMessage(): string
     {
-        $cutoff = Carbon::createFromFormat('H:i', Setting::get('reminder_time') ?: '18:00');
-
-        $message = strtr(Setting::get('reminder_template'), [
-            '{nombre}' => $this->customer_name,
-            '{plataforma}' => mb_strtoupper($this->service->name),
-            '{perfil}' => (string) $this->profile_name,
-            '{dias}' => (string) max(0, $this->daysLeft()),
-            '{fecha}' => $this->expires_on->locale('es')->isoFormat('dddd, D [de] MMMM'),
-            '{hora}' => $cutoff->format('g.i').$cutoff->format('a'),
-        ]);
+        $replacements = [];
+        foreach ($this->reminderValues() as $key => $value) {
+            $replacements['{'.$key.'}'] = $value;
+        }
 
         // Si no hay perfil, no deja espacios dobles ("su perfil NETFLIX  vence").
-        return preg_replace('/[ \t]{2,}/', ' ', $message);
+        return preg_replace('/[ \t]{2,}/', ' ', strtr(Setting::get('reminder_template'), $replacements));
+    }
+
+    /**
+     * Variables {{1}}…{{4}} de la plantilla de Meta con la que se avisa al equipo:
+     * cuenta (plataforma y perfil), cliente, fecha y hora de corte, y WhatsApp del cliente.
+     * Ninguna va vacía porque Meta no lo acepta.
+     *
+     * @return list<string>
+     */
+    public function reminderTemplateParameters(): array
+    {
+        $values = $this->reminderValues();
+
+        return [
+            trim($values['plataforma'].' '.$values['perfil']),
+            $values['nombre'],
+            $values['fecha'].' a las '.$values['hora'],
+            $this->formattedPhone() ?? 'sin número',
+        ];
+    }
+
+    /** Al equipo ya le llegó el aviso automático por WhatsApp para este vencimiento. */
+    public function reminderWasSent(): bool
+    {
+        return $this->reminder_sent_for?->isSameDay($this->expires_on) ?? false;
     }
 
     public function reminderUrl(): ?string
