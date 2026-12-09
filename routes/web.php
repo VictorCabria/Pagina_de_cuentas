@@ -94,4 +94,5 @@ Route::middleware(['auth', CheckExpiryAlerts::class])->prefix('admin')->name('ad
     Route::get('/ajustes', [Admin\SettingsController::class, 'edit'])->name('settings.edit');
     Route::put('/ajustes', [Admin\SettingsController::class, 'update'])->name('settings.update');
     Route::post('/ajustes/tasa', [Admin\SettingsController::class, 'refreshRate'])->name('settings.rate');
+    Route::post('/ajustes/prueba-whatsapp', [Admin\SettingsController::class, 'testWhatsApp'])->name('settings.whatsapp-test'); // TEMPORAL
 });

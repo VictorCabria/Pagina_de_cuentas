@@ -6,11 +6,17 @@ use App\Enums\Currency;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Support\ExchangeRate;
+use App\Support\ExpiryAlerts;
+use App\Support\Phone;
+use App\Support\WhatsAppCloud;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Throwable;
 
 class SettingsController extends Controller
 {
@@ -70,6 +76,46 @@ class SettingsController extends Controller
         }
 
         return redirect()->route('admin.settings.edit')->with('status', 'Ajustes guardados.');
+    }
+
+    /**
+     * TEMPORAL: manda un aviso de ejemplo a los números del equipo para probar en producción
+     * la conexión con Meta, y dice si ya se corrió la migración de los avisos.
+     */
+    public function testWhatsApp(ExpiryAlerts $alerts, WhatsAppCloud $whatsApp): RedirectResponse
+    {
+        $lines = [];
+
+        if (! $whatsApp->isConfigured()) {
+            $lines[] = '✗ Faltan WHATSAPP_TOKEN o WHATSAPP_PHONE_NUMBER_ID en las variables.';
+        } elseif ($alerts->recipients() === []) {
+            $lines[] = '✗ No hay números del equipo: llénalos y guarda los ajustes.';
+        } else {
+            $parameters = [
+                'NETFLIX PRUEBA',
+                'Cliente Prueba',
+                today()->addDays(3)->locale('es')->isoFormat('dddd, D [de] MMMM').' a las 6.00pm',
+                '+57 300 111 2233',
+            ];
+
+            foreach ($alerts->recipients() as $phone) {
+                try {
+                    $whatsApp->sendReminder($phone, $parameters);
+                    $lines[] = '✓ Enviado a '.Phone::format($phone).'.';
+                } catch (Throwable $exception) {
+                    $reason = $exception instanceof RequestException
+                        ? ($exception->response->json('error.message') ?? $exception->getMessage())
+                        : $exception->getMessage();
+                    $lines[] = '✗ '.Phone::format($phone).': '.$reason;
+                }
+            }
+        }
+
+        $lines[] = Schema::hasColumn('subscriptions', 'reminder_sent_for')
+            ? '✓ Base de datos lista.'
+            : '✗ Falta la migración (columna reminder_sent_for).';
+
+        return redirect()->route('admin.settings.edit')->with('status', implode(' · ', $lines));
     }
 
     /** Pide la tasa del mercado en este momento, sin esperar a la próxima hora. */

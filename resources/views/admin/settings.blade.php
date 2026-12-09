@@ -104,6 +104,11 @@
             @csrf
             <button class="btn-ghost">Revisar vencimientos ahora</button>
         </form>
+        {{-- TEMPORAL: prueba de WhatsApp en producción --}}
+        <form method="POST" action="{{ route('admin.settings.whatsapp-test') }}">
+            @csrf
+            <button class="btn-ghost">📲 Enviar aviso de prueba</button>
+        </form>
     </div>
 
     <script>
