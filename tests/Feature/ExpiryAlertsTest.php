@@ -185,20 +185,6 @@ class ExpiryAlertsTest extends TestCase
             ->assertSessionHasErrors('alert_phone_1_code');
     }
 
-    public function test_temporary_test_button_sends_a_sample_alert_and_reports_each_number(): void
-    {
-        $this->configureWhatsApp('57 3506241755', '507 69588815');
-        Http::fake(['graph.facebook.com/*' => Http::sequence()
-            ->push(['messages' => [['id' => 'wamid.1']]])
-            ->push(['error' => ['message' => 'Recipient not allowed']], 400)]);
-
-        $this->actingAs($this->admin)->post(route('admin.settings.whatsapp-test'))
-            ->assertRedirect(route('admin.settings.edit'))
-            ->assertSessionHas('status', '✓ Enviado a +57 350 624 1755. · ✗ +507 6958-8815: Recipient not allowed · ✓ Base de datos lista.');
-
-        Http::assertSentCount(2);
-    }
-
     public function test_reminder_message_uses_the_template_with_the_customer_data(): void
     {
         $this->travelTo('2026-11-13 09:00');
