@@ -11,9 +11,12 @@
             <p class="form-hint">{{ $totals['purchases'] }} {{ $totals['purchases'] === 1 ? 'compra' : 'compras' }}</p>
         </div>
         <div class="card">
-            <p class="text-xs uppercase tracking-wider">Ganado (ventas)</p>
+            <p class="text-xs uppercase tracking-wider">Ganado</p>
             <p class="mt-2 text-2xl font-bold text-mist-100">{{ $currency->format($totals['income']) }}</p>
-            <p class="form-hint">{{ $totals['orders'] }} {{ $totals['orders'] === 1 ? 'orden pagada' : 'órdenes pagadas' }}</p>
+            <p class="form-hint">
+                Ventas {{ $currency->format($totals['sales']) }} ({{ $totals['orders'] }} {{ $totals['orders'] === 1 ? 'orden' : 'órdenes' }})
+                · Renovaciones {{ $currency->format($totals['renewal_income']) }} ({{ $totals['renewals'] }})
+            </p>
         </div>
         <div class="card">
             <p class="text-xs uppercase tracking-wider">Ganancia</p>
@@ -27,14 +30,15 @@
     {{-- Por mes --}}
     <h2 class="mt-10 mb-3 text-sm font-semibold uppercase tracking-wider text-mist-300">Por mes</h2>
     @if ($monthly->isEmpty())
-        <div class="card text-center text-sm">Todavía no hay órdenes pagadas ni compras anotadas.</div>
+        <div class="card text-center text-sm">Todavía no hay órdenes pagadas, renovaciones ni compras anotadas.</div>
     @else
         <div class="overflow-x-auto rounded-xl border border-ink-700">
             <table class="w-full text-left text-sm">
                 <thead class="bg-ink-900 text-xs uppercase tracking-wider">
                     <tr>
                         <th class="px-4 py-3">Mes</th>
-                        <th class="px-4 py-3 text-right">Órdenes</th>
+                        <th class="px-4 py-3 text-right">Ventas</th>
+                        <th class="px-4 py-3 text-right">Renovaciones</th>
                         <th class="px-4 py-3 text-right">Ganado</th>
                         <th class="px-4 py-3 text-right">Compras</th>
                         <th class="px-4 py-3 text-right">Invertido</th>
@@ -45,7 +49,8 @@
                     @foreach ($monthly as $row)
                         <tr>
                             <td class="px-4 py-3 font-medium text-mist-100">{{ Str::ucfirst($row['month']->locale('es')->isoFormat('MMMM YYYY')) }}</td>
-                            <td class="px-4 py-3 text-right">{{ $row['orders'] }}</td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap">{{ $currency->format($row['sales']) }} <span class="text-xs">({{ $row['orders'] }})</span></td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap">{{ $currency->format($row['renewal_income']) }} <span class="text-xs">({{ $row['renewals'] }})</span></td>
                             <td class="px-4 py-3 text-right whitespace-nowrap text-mist-100">{{ $currency->format($row['income']) }}</td>
                             <td class="px-4 py-3 text-right">{{ $row['purchases'] }}</td>
                             <td class="px-4 py-3 text-right whitespace-nowrap text-mist-100">{{ $currency->format($row['investment']) }}</td>
@@ -56,7 +61,8 @@
                 <tfoot class="bg-ink-900 font-semibold">
                     <tr>
                         <td class="px-4 py-3 text-mist-100">Total</td>
-                        <td class="px-4 py-3 text-right">{{ $totals['orders'] }}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">{{ $currency->format($totals['sales']) }} <span class="text-xs">({{ $totals['orders'] }})</span></td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">{{ $currency->format($totals['renewal_income']) }} <span class="text-xs">({{ $totals['renewals'] }})</span></td>
                         <td class="px-4 py-3 text-right whitespace-nowrap text-mist-100">{{ $currency->format($totals['income']) }}</td>
                         <td class="px-4 py-3 text-right">{{ $totals['purchases'] }}</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap text-mist-100">{{ $currency->format($totals['investment']) }}</td>
@@ -76,6 +82,7 @@
                     <tr>
                         <th class="px-4 py-3">Plataforma</th>
                         <th class="px-4 py-3 text-right">Vendidas</th>
+                        <th class="px-4 py-3 text-right">Renovadas</th>
                         <th class="px-4 py-3 text-right">Ganado</th>
                         <th class="px-4 py-3 text-right">Compradas</th>
                         <th class="px-4 py-3 text-right">Invertido</th>
@@ -87,6 +94,7 @@
                         <tr>
                             <td class="px-4 py-3 font-medium text-mist-100">{{ $row['name'] }}</td>
                             <td class="px-4 py-3 text-right">{{ $row['sold'] }}</td>
+                            <td class="px-4 py-3 text-right">{{ $row['renewed'] }}</td>
                             <td class="px-4 py-3 text-right whitespace-nowrap text-mist-100">{{ $currency->format($row['income']) }}</td>
                             <td class="px-4 py-3 text-right">{{ $row['bought'] }}</td>
                             <td class="px-4 py-3 text-right whitespace-nowrap text-mist-100">{{ $currency->format($row['investment']) }}</td>
@@ -126,6 +134,40 @@
                                         <span class="font-semibold text-mist-100">{{ $currency->format($finances->income($order, $currency)) }}</span>
                                         @if ($order->currency !== $currency)
                                             <p class="text-xs">{{ $order->formattedTotal() }} {{ $order->currency->value }}</p>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+
+            <h2 class="mt-8 mb-3 text-sm font-semibold uppercase tracking-wider text-mist-300">Renovaciones</h2>
+            @if ($renewals->isEmpty())
+                <div class="card text-sm">Cuando renueves una cuenta en <a href="{{ route('admin.subscriptions.index') }}" class="text-accent hover:underline">Cuentas</a> y anotes lo que pagó, aparece aquí.</div>
+            @else
+                <div class="overflow-x-auto rounded-xl border border-ink-700">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-ink-900 text-xs uppercase tracking-wider">
+                            <tr>
+                                <th class="px-4 py-3">Cuenta</th>
+                                <th class="px-4 py-3">Cliente</th>
+                                <th class="px-4 py-3 text-right">Monto</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-ink-700 bg-ink-800/30">
+                            @foreach ($renewals as $renewal)
+                                <tr>
+                                    <td class="px-4 py-3">
+                                        <p class="font-medium text-mist-100">{{ $renewal->serviceName() }}</p>
+                                        <p class="text-xs">{{ $renewal->paid_on->format('d/m/Y') }} · {{ $renewal->durationLabel() }}</p>
+                                    </td>
+                                    <td class="px-4 py-3 text-mist-100">{{ $renewal->customer_name }}</td>
+                                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                                        <span class="font-semibold text-mist-100">{{ $currency->format($finances->renewalIncome($renewal, $currency)) }}</span>
+                                        @if ($renewal->currency !== $currency)
+                                            <p class="text-xs">{{ $renewal->formattedAmount() }} {{ $renewal->currency->value }}</p>
                                         @endif
                                     </td>
                                 </tr>
@@ -175,7 +217,7 @@
     </div>
 
     <p class="form-hint mt-6">
-        Ganado = órdenes Pagadas o Entregadas, en el mes en que se cobraron. Invertido = las compras anotadas en Inversión, en el mes de la compra.
+        Ganado = órdenes Pagadas o Entregadas (ventas nuevas), en el mes en que se cobraron, más las renovaciones anotadas en Cuentas, en el mes en que se pagaron. Invertido = las compras anotadas en Inversión, en el mes de la compra.
         Los montos en otra moneda se convierten con la tasa actual.
     </p>
 </x-layouts.admin>

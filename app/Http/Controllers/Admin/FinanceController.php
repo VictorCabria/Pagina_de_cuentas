@@ -11,7 +11,7 @@ use Illuminate\View\View;
 
 class FinanceController extends Controller
 {
-    /** Cuadro detallado: totales, por mes, por plataforma y cada movimiento. */
+    /** Cuadro detallado: totales, por mes, por plataforma y cada movimiento (ventas, renovaciones y compras). */
     public function __invoke(Request $request, Finances $finances): View
     {
         $currency = Currency::tryFrom((string) $request->query('moneda')) ?? Currency::from(Setting::get('default_currency'));
@@ -23,6 +23,7 @@ class FinanceController extends Controller
             'monthly' => $finances->monthly($currency),
             'products' => $finances->byProduct($currency),
             'orders' => $finances->paidOrders(),
+            'renewals' => $finances->renewals(),
             'purchases' => $finances->purchases(),
             'chart' => $finances->chart($currency),
         ]);

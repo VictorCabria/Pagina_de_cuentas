@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\Currency;
 use App\Http\Controllers\Controller;
+use App\Models\Plan;
 use App\Models\Service;
 use App\Models\Subscription;
 use App\Support\Phone;
@@ -11,6 +13,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -29,7 +33,7 @@ class SubscriptionController extends Controller
         $filter = array_key_exists((string) $request->query('estado'), self::FILTERS) ? $request->query('estado') : null;
         $search = trim((string) $request->query('q'));
 
-        $subscriptions = Subscription::with(['service', 'order'])
+        $subscriptions = Subscription::with(['service', 'order.items.plan', 'order.items.combo.plans', 'renewals'])
             ->when($filter, fn (Builder $query) => $query->{self::FILTERS[$filter]}())
             ->when($request->integer('servicio'), fn (Builder $query, int $serviceId) => $query->where('service_id', $serviceId))
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
@@ -48,6 +52,8 @@ class SubscriptionController extends Controller
             'search' => $search,
             'serviceId' => $request->integer('servicio') ?: null,
             'services' => Service::ordered()->get(),
+            'monthlyPlans' => Plan::where('duration_months', 1)->orderBy('price_usd')->get()->unique('service_id')->keyBy('service_id'),
+            'currencies' => Currency::cases(),
             'counts' => [
                 'todas' => Subscription::count(),
                 'falta-correo' => Subscription::missingAccount()->count(),
@@ -96,14 +102,28 @@ class SubscriptionController extends Controller
             ->with('status', "Cuenta de {$subscription->customer_name} actualizada.");
     }
 
-    /** Extiende la vigencia un mes, desde el vencimiento (o desde hoy si ya venció). */
-    public function renew(Subscription $subscription): RedirectResponse
+    /** Extiende la vigencia los meses pagados y anota el pago como ingreso de renovación. */
+    public function renew(Request $request, Subscription $subscription): RedirectResponse
     {
-        $from = $subscription->expires_on->lt(today()) ? today() : $subscription->expires_on;
-        $subscription->update(['expires_on' => $from->copy()->addMonthNoOverflow()]);
+        $data = $request->validate([
+            'months' => ['required', 'integer', 'min:1', 'max:36'],
+            'amount' => ['required', 'numeric', 'min:0', 'max:999999999'],
+            'currency' => ['required', Rule::enum(Currency::class)],
+            'paid_on' => ['required', 'date', 'before_or_equal:today'],
+        ], [
+            'paid_on.before_or_equal' => 'La fecha de pago no puede ser futura.',
+        ]);
+
+        $renewal = $subscription->renew(
+            (int) $data['months'],
+            (float) $data['amount'],
+            Currency::from($data['currency']),
+            Carbon::parse($data['paid_on']),
+        );
 
         return back()->with('status', "Cuenta de {$subscription->customer_name} renovada hasta el "
-            .$subscription->expires_on->locale('es')->isoFormat('D [de] MMMM').'.');
+            .$subscription->expires_on->locale('es')->isoFormat('D [de] MMMM')
+            ." ({$renewal->formattedAmount()} anotados como renovación).");
     }
 
     /** Descarga todas las cuentas en un Excel con el formato "CUENTA DE <PLATAFORMA>". */

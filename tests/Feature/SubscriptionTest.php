@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Combo;
 use App\Models\Order;
+use App\Models\Renewal;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Models\Subscription;
@@ -209,17 +210,94 @@ class SubscriptionTest extends TestCase
             ->assertSee('Al Dia')->assertDontSee('Sin Correo');
     }
 
-    public function test_renew_adds_a_month_from_the_expiry_or_from_today_if_expired(): void
+    public function test_renew_extends_from_the_expiry_or_from_today_if_expired_and_records_the_payment(): void
     {
         $this->travelTo('2026-11-17');
         $active = Subscription::factory()->create(['expires_on' => '2026-11-20']);
         $expired = Subscription::factory()->create(['expires_on' => '2026-11-01']);
 
-        $this->patch(route('admin.subscriptions.renew', $active));
-        $this->patch(route('admin.subscriptions.renew', $expired));
+        $this->patch(route('admin.subscriptions.renew', $active), ['months' => 3, 'amount' => 45000, 'currency' => 'COP', 'paid_on' => '2026-11-17'])
+            ->assertRedirect()
+            ->assertSessionHas('status', "Cuenta de {$active->customer_name} renovada hasta el 20 de febrero (\$45.000 anotados como renovación).");
+        $this->patch(route('admin.subscriptions.renew', $expired), ['months' => 1, 'amount' => 5, 'currency' => 'USD', 'paid_on' => '2026-11-16']);
 
-        $this->assertSame('2026-12-20', $active->fresh()->expires_on->toDateString());
+        $this->assertSame('2027-02-20', $active->fresh()->expires_on->toDateString());
         $this->assertSame('2026-12-17', $expired->fresh()->expires_on->toDateString());
+        $this->assertDatabaseHas('renewals', [
+            'subscription_id' => $active->id, 'service_id' => $active->service_id, 'customer_name' => $active->customer_name,
+            'customer_phone' => $active->customer_phone, 'months' => 3, 'amount' => 45000, 'currency' => 'COP',
+            'paid_on' => '2026-11-17 00:00:00', 'expires_on' => '2027-02-20 00:00:00',
+        ]);
+        $this->assertDatabaseHas('renewals', ['subscription_id' => $expired->id, 'amount' => 5, 'currency' => 'USD']);
+    }
+
+    public function test_renew_without_payment_data_neither_extends_nor_records(): void
+    {
+        $subscription = Subscription::factory()->create(['expires_on' => '2026-11-20']);
+
+        $this->patch(route('admin.subscriptions.renew', $subscription), [])
+            ->assertSessionHasErrors(['months', 'amount', 'currency', 'paid_on']);
+
+        $this->assertSame('2026-11-20', $subscription->fresh()->expires_on->toDateString());
+        $this->assertDatabaseCount('renewals', 0);
+    }
+
+    public function test_renew_rejects_a_future_payment_date(): void
+    {
+        $this->travelTo('2026-11-17');
+        $subscription = Subscription::factory()->create();
+
+        $this->patch(route('admin.subscriptions.renew', $subscription), ['months' => 1, 'amount' => 15000, 'currency' => 'COP', 'paid_on' => '2026-11-18'])
+            ->assertSessionHasErrors(['paid_on' => 'La fecha de pago no puede ser futura.']);
+
+        $this->assertDatabaseCount('renewals', 0);
+    }
+
+    public function test_renew_form_suggests_the_last_price_paid_per_month(): void
+    {
+        $subscription = Subscription::factory()->create(['service_id' => $this->service('netflix')->id]);
+        Renewal::factory()->forSubscription($subscription)->create(['months' => 3, 'amount' => 45000, 'currency' => 'COP']);
+
+        $this->get(route('admin.subscriptions.index'))->assertOk()
+            ->assertSee('data-per-month="15000"', false)
+            ->assertSee('Sugerido: $15.000 por mes.');
+    }
+
+    public function test_renew_form_suggests_the_plan_price_of_the_order_per_month(): void
+    {
+        $this->travelTo('2026-11-17');
+        $order = $this->paidOrderCandidate();
+        $this->patch(route('admin.orders.update', $order), ['status' => 'paid']);
+
+        // Netflix 3 meses a 43.900: 14.633 por mes, redondeado a centenas.
+        $this->get(route('admin.subscriptions.index', ['servicio' => $this->service('netflix')->id]))->assertOk()
+            ->assertSee('data-per-month="14600"', false);
+    }
+
+    public function test_account_shows_its_purchase_and_renewals_with_the_total_paid(): void
+    {
+        $this->travelTo('2026-11-17');
+        $order = $this->paidOrderCandidate();
+        $this->patch(route('admin.orders.update', $order), ['status' => 'paid']);
+        $netflix = Subscription::where('order_id', $order->id)->where('service_id', $this->service('netflix')->id)->first();
+        Renewal::factory()->forSubscription($netflix)->create(['amount' => 15000, 'paid_on' => '2026-12-01']);
+        Renewal::factory()->forSubscription($netflix)->create(['amount' => 16000, 'paid_on' => '2027-01-01']);
+
+        // 43.900 de la orden + 15.000 + 16.000.
+        $this->get(route('admin.subscriptions.index', ['q' => 'Laura']))->assertOk()
+            ->assertSeeInOrder(['2 renovaciones · $74.900', 'Compra', '17/11/2026', '$43.900', 'Renovación', '01/12/2026', '$15.000', 'Renovación', '01/01/2027', '$16.000'])
+            ->assertSee('en combo');
+    }
+
+    public function test_renewal_payment_is_kept_when_the_account_is_deleted(): void
+    {
+        $subscription = Subscription::factory()->create();
+        $renewal = Renewal::factory()->forSubscription($subscription)->create();
+
+        $this->delete(route('admin.subscriptions.destroy', $subscription));
+
+        $this->assertModelExists($renewal);
+        $this->assertNull($renewal->fresh()->subscription_id);
     }
 
     public function test_guests_cannot_see_accounts(): void

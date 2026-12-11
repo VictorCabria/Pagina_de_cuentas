@@ -6,11 +6,12 @@ use App\Enums\Currency;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Purchase;
+use App\Models\Renewal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Cuentas del negocio: lo ganado (órdenes pagadas o entregadas) y lo invertido
+ * Cuentas del negocio: lo ganado (órdenes pagadas o entregadas, más las renovaciones) y lo invertido
  * (las compras de cuentas anotadas en Inversión), todo pasado a una sola moneda con la tasa actual.
  */
 class Finances
@@ -22,6 +23,9 @@ class Finances
 
     /** @var Collection<int, Purchase>|null */
     private ?Collection $purchases = null;
+
+    /** @var Collection<int, Renewal>|null */
+    private ?Collection $renewals = null;
 
     public function __construct(private ExchangeRate $exchangeRate) {}
 
@@ -43,34 +47,38 @@ class Finances
     /**
      * Totales de todo el tiempo o, si se pasa un mes, solo de ese mes.
      *
-     * @return array{income: float, investment: float, profit: float, orders: int, purchases: int}
+     * @return array{income: float, sales: float, renewal_income: float, investment: float, profit: float, orders: int, renewals: int, purchases: int}
      */
     public function totals(Currency $currency, ?Carbon $month = null): array
     {
         $orders = $this->paidOrders()->when($month, fn (Collection $orders) => $orders->filter(
             fn (Order $order) => $order->paid_at->isSameMonth($month),
         ));
+        $renewals = $this->renewals()->when($month, fn (Collection $renewals) => $renewals->filter(
+            fn (Renewal $renewal) => $renewal->paid_on->isSameMonth($month),
+        ));
         $purchases = $this->purchases()->when($month, fn (Collection $purchases) => $purchases->filter(
             fn (Purchase $purchase) => $purchase->purchased_on->isSameMonth($month),
         ));
 
-        return $this->summarize($currency, $orders, $purchases);
+        return $this->summarize($currency, $orders, $renewals, $purchases);
     }
 
     /**
      * Un renglón por mes con movimiento, del más reciente al más antiguo.
      *
-     * @return Collection<string, array{month: Carbon, income: float, investment: float, profit: float, orders: int, purchases: int}>
+     * @return Collection<string, array{month: Carbon, income: float, sales: float, renewal_income: float, investment: float, profit: float, orders: int, renewals: int, purchases: int}>
      */
     public function monthly(Currency $currency): Collection
     {
         $orders = $this->paidOrders()->groupBy(fn (Order $order) => $order->paid_at->format('Y-m'));
+        $renewals = $this->renewals()->groupBy(fn (Renewal $renewal) => $renewal->paid_on->format('Y-m'));
         $purchases = $this->purchases()->groupBy(fn (Purchase $purchase) => $purchase->purchased_on->format('Y-m'));
 
-        return $orders->keys()->merge($purchases->keys())->unique()->sortDesc()->values()
+        return $orders->keys()->merge($renewals->keys())->merge($purchases->keys())->unique()->sortDesc()->values()
             ->mapWithKeys(fn (string $key) => [$key => [
                 'month' => Carbon::createFromFormat('!Y-m', $key),
-                ...$this->summarize($currency, $orders->get($key, collect()), $purchases->get($key, collect())),
+                ...$this->summarize($currency, $orders->get($key, collect()), $renewals->get($key, collect()), $purchases->get($key, collect())),
             ]]);
     }
 
@@ -105,12 +113,12 @@ class Finances
     /**
      * Ganado e invertido por plataforma (o combo), de mayor a menor ganancia.
      *
-     * @return Collection<string, array{name: string, income: float, investment: float, profit: float, sold: int, bought: int}>
+     * @return Collection<string, array{name: string, income: float, investment: float, profit: float, sold: int, renewed: int, bought: int}>
      */
     public function byProduct(Currency $currency): Collection
     {
         $rows = [];
-        $empty = fn (string $name) => ['name' => $name, 'income' => 0.0, 'investment' => 0.0, 'profit' => 0.0, 'sold' => 0, 'bought' => 0];
+        $empty = fn (string $name) => ['name' => $name, 'income' => 0.0, 'investment' => 0.0, 'profit' => 0.0, 'sold' => 0, 'renewed' => 0, 'bought' => 0];
 
         foreach ($this->paidOrders() as $order) {
             foreach ($order->items as $item) {
@@ -119,6 +127,13 @@ class Finances
                 $rows[$item->service_name]['income'] += $this->convert($item->subtotal(), $order->currency, $currency);
                 $rows[$item->service_name]['sold'] += $item->quantity;
             }
+        }
+
+        foreach ($this->renewals() as $renewal) {
+            $name = $renewal->serviceName();
+            $rows[$name] ??= $empty($name);
+            $rows[$name]['income'] += $this->renewalIncome($renewal, $currency);
+            $rows[$name]['renewed']++;
         }
 
         foreach ($this->purchases() as $purchase) {
@@ -142,6 +157,16 @@ class Finances
     }
 
     /**
+     * Renovaciones cobradas, de la más reciente a la más antigua.
+     *
+     * @return Collection<int, Renewal>
+     */
+    public function renewals(): Collection
+    {
+        return $this->renewals ??= Renewal::with('service')->latest('paid_on')->latest('id')->get();
+    }
+
+    /**
      * Compras de la más reciente a la más antigua.
      *
      * @return Collection<int, Purchase>
@@ -156,6 +181,11 @@ class Finances
         return $this->convert((float) $order->total, $order->currency, $currency);
     }
 
+    public function renewalIncome(Renewal $renewal, Currency $currency): float
+    {
+        return $this->convert((float) $renewal->amount, $renewal->currency, $currency);
+    }
+
     public function cost(Purchase $purchase, Currency $currency): float
     {
         return $this->convert((float) $purchase->amount, $purchase->currency, $currency);
@@ -163,19 +193,24 @@ class Finances
 
     /**
      * @param  Collection<int, Order>  $orders
+     * @param  Collection<int, Renewal>  $renewals
      * @param  Collection<int, Purchase>  $purchases
-     * @return array{income: float, investment: float, profit: float, orders: int, purchases: int}
+     * @return array{income: float, sales: float, renewal_income: float, investment: float, profit: float, orders: int, renewals: int, purchases: int}
      */
-    private function summarize(Currency $currency, Collection $orders, Collection $purchases): array
+    private function summarize(Currency $currency, Collection $orders, Collection $renewals, Collection $purchases): array
     {
-        $income = $orders->sum(fn (Order $order) => $this->income($order, $currency));
+        $sales = $orders->sum(fn (Order $order) => $this->income($order, $currency));
+        $renewalIncome = $renewals->sum(fn (Renewal $renewal) => $this->renewalIncome($renewal, $currency));
         $investment = $purchases->sum(fn (Purchase $purchase) => $this->cost($purchase, $currency));
 
         return [
-            'income' => $income,
+            'income' => $sales + $renewalIncome,
+            'sales' => $sales,
+            'renewal_income' => $renewalIncome,
             'investment' => $investment,
-            'profit' => $income - $investment,
+            'profit' => $sales + $renewalIncome - $investment,
             'orders' => $orders->count(),
+            'renewals' => $renewals->count(),
             'purchases' => $purchases->count(),
         ];
     }

@@ -7,6 +7,7 @@
         ['route' => 'admin.purchases.index', 'match' => 'admin.purchases.*', 'label' => 'Inversión'],
         ['route' => 'admin.orders.index', 'match' => 'admin.orders.*', 'label' => 'Órdenes', 'badge' => \App\Models\Order::where('status', 'pending')->count()],
         ['route' => 'admin.subscriptions.index', 'match' => 'admin.subscriptions.*', 'label' => 'Cuentas', 'badge' => \App\Models\Subscription::missingAccount()->count()],
+        ['route' => 'admin.customers.index', 'match' => 'admin.customers.*', 'label' => 'Clientes'],
         ['route' => 'admin.services.index', 'match' => ['admin.services.*', 'admin.plans.*'], 'label' => 'Servicios'],
         ['route' => 'admin.combos.index', 'match' => 'admin.combos.*', 'label' => 'Combos'],
         ['route' => 'admin.categories.index', 'match' => 'admin.categories.*', 'label' => 'Categorías'],

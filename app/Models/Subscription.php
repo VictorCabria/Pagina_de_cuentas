@@ -2,14 +2,19 @@
 
 namespace App\Models;
 
+use App\Enums\Currency;
 use App\Support\Phone;
+use App\Support\Pricing;
+use Carbon\CarbonInterface;
 use Database\Factories\SubscriptionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Cuenta entregada a un cliente: plataforma, datos de acceso y vigencia.
@@ -45,6 +50,115 @@ class Subscription extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function renewals(): HasMany
+    {
+        return $this->hasMany(Renewal::class);
+    }
+
+    /**
+     * Extiende la vigencia desde el vencimiento (o desde hoy si ya venció)
+     * y deja anotado lo que pagó el cliente.
+     */
+    public function renew(int $months, float $amount, Currency $currency, CarbonInterface $paidOn): Renewal
+    {
+        $from = $this->expires_on->lt(today()) ? today() : $this->expires_on;
+        $this->update(['expires_on' => $from->copy()->addMonthsNoOverflow($months)]);
+
+        return $this->renewals()->create([
+            'service_id' => $this->service_id,
+            'customer_name' => $this->customer_name,
+            'customer_phone' => $this->customer_phone,
+            'months' => $months,
+            'amount' => $amount,
+            'currency' => $currency,
+            'paid_on' => $paidOn,
+            'expires_on' => $this->expires_on,
+        ]);
+    }
+
+    /**
+     * Lo que se cobró por esta cuenta en su orden: el precio del plan de su plataforma.
+     * Si vino en un combo no se puede separar, y el monto queda en null.
+     *
+     * @return array{amount: ?float, currency: Currency, months: int, paid_on: CarbonInterface, label: string}|null
+     */
+    public function initialPayment(): ?array
+    {
+        if (! $this->order?->isPaid()) {
+            return null;
+        }
+
+        $this->order->loadMissing(['items.plan', 'items.combo.plans']);
+        $item = $this->order->items->first(fn (OrderItem $item) => $item->plan?->service_id === $this->service_id)
+            ?? $this->order->items->first(fn (OrderItem $item) => $item->combo?->plans->contains('service_id', $this->service_id));
+
+        if ($item === null) {
+            return null;
+        }
+
+        return [
+            'amount' => $item->plan_id ? (float) $item->unit_price : null,
+            'currency' => $this->order->currency,
+            'months' => $item->duration_months,
+            'paid_on' => $this->order->paid_at ?? $this->order->created_at,
+            'label' => $item->plan_id ? "{$item->plan_name} ({$item->durationLabel()})" : "En el combo {$item->plan_name}",
+        ];
+    }
+
+    /**
+     * Compra original y renovaciones de esta cuenta, de la más antigua a la más reciente.
+     *
+     * @return Collection<int, array{type: string, date: CarbonInterface, label: string, amount: ?float, currency: Currency}>
+     */
+    public function paymentHistory(): Collection
+    {
+        $initial = $this->initialPayment();
+
+        return collect($initial ? [[...$initial, 'type' => 'order', 'date' => $initial['paid_on']]] : [])
+            ->concat($this->renewals->map(fn (Renewal $renewal) => [
+                'type' => 'renewal',
+                'date' => $renewal->paid_on,
+                'label' => 'Renovación '.$renewal->durationLabel(),
+                'amount' => (float) $renewal->amount,
+                'currency' => $renewal->currency,
+            ]))
+            ->sortBy(fn (array $payment) => $payment['date']->timestamp)
+            ->values();
+    }
+
+    /**
+     * Precio de un mes para llenar el formulario de renovación: lo que pagó la última vez,
+     * o lo de su orden, o el plan de 1 mes de la plataforma. Null si no hay de dónde sacarlo.
+     *
+     * @return array{amount: float, currency: Currency}|null
+     */
+    public function suggestedMonthlyPrice(?Plan $monthlyPlan = null): ?array
+    {
+        $lastRenewal = $this->renewals->sortByDesc('paid_on')->first();
+        if ($lastRenewal) {
+            return [
+                'amount' => $lastRenewal->currency->round((float) $lastRenewal->amount / max(1, $lastRenewal->months)),
+                'currency' => $lastRenewal->currency,
+            ];
+        }
+
+        $initial = $this->initialPayment();
+        if ($initial && $initial['amount'] !== null) {
+            return [
+                'amount' => $initial['currency']->round($initial['amount'] / max(1, $initial['months'])),
+                'currency' => $initial['currency'],
+            ];
+        }
+
+        if ($monthlyPlan) {
+            $currency = Currency::from(Setting::get('default_currency'));
+
+            return ['amount' => app(Pricing::class)->base($monthlyPlan, $currency), 'currency' => $currency];
+        }
+
+        return null;
     }
 
     /** Vendidas en la tienda a las que todavía no se les puso el correo. */

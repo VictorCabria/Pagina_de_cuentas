@@ -77,6 +77,7 @@
                                         @if ($subscription->order)
                                             <a href="{{ route('admin.orders.show', $subscription->order) }}" class="block text-[11px] text-mist-400 hover:text-accent">Orden {{ $subscription->order->number() }}</a>
                                         @endif
+                                        <x-payment-history :payments="$subscription->paymentHistory()" class="mt-1" />
                                     </td>
                                     <td class="px-4 py-3">
                                         @if ($subscription->account_email)
@@ -107,11 +108,7 @@
                                                 <a href="{{ route('admin.subscriptions.send-credentials', $subscription) }}" target="_blank" rel="noopener"
                                                    class="btn px-2.5 py-1 text-xs bg-[#25d366]/15 text-[#4ade80] hover:bg-[#25d366]/25" title="Enviarle al cliente sus datos de acceso">Enviar datos</a>
                                             @endif
-                                            <form method="POST" action="{{ route('admin.subscriptions.renew', $subscription) }}">
-                                                @csrf
-                                                @method('PATCH')
-                                                <button class="btn-ghost px-2.5 py-1 text-xs" title="Extender un mes">+1 mes</button>
-                                            </form>
+                                            <x-renew-form :subscription="$subscription" :suggested="$subscription->suggestedMonthlyPrice($monthlyPlans->get($subscription->service_id))" :currencies="$currencies" />
                                             <a href="{{ route('admin.subscriptions.edit', $subscription) }}" class="btn-ghost px-2.5 py-1 text-xs">Editar</a>
                                             <form method="POST" action="{{ route('admin.subscriptions.destroy', $subscription) }}"
                                                   onsubmit="return confirm('¿Eliminar la cuenta de {{ addslashes($subscription->customer_name) }}?')">

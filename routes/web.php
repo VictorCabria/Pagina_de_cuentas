@@ -91,6 +91,8 @@ Route::middleware(['auth', CheckExpiryAlerts::class])->prefix('admin')->name('ad
         ->parameters(['cuentas' => 'subscription'])
         ->names('subscriptions');
 
+    Route::get('clientes', [Admin\CustomerController::class, 'index'])->name('customers.index');
+
     Route::get('/ajustes', [Admin\SettingsController::class, 'edit'])->name('settings.edit');
     Route::put('/ajustes', [Admin\SettingsController::class, 'update'])->name('settings.update');
     Route::post('/ajustes/tasa', [Admin\SettingsController::class, 'refreshRate'])->name('settings.rate');

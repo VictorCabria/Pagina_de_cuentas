@@ -20,9 +20,9 @@
                 <p class="form-hint">{{ $totals['purchases'] }} {{ $totals['purchases'] === 1 ? 'compra' : 'compras' }}</p>
             </div>
             <div class="card">
-                <p class="text-xs uppercase tracking-wider">Ganado (ventas)</p>
+                <p class="text-xs uppercase tracking-wider">Ganado</p>
                 <p class="mt-2 text-2xl font-bold text-mist-100">{{ $reportCurrency->format($totals['income']) }}</p>
-                <p class="form-hint">{{ $totals['orders'] }} {{ $totals['orders'] === 1 ? 'orden pagada' : 'órdenes pagadas' }}</p>
+                <p class="form-hint">{{ $totals['orders'] }} {{ $totals['orders'] === 1 ? 'orden pagada' : 'órdenes pagadas' }} · {{ $totals['renewals'] }} {{ $totals['renewals'] === 1 ? 'renovación' : 'renovaciones' }}</p>
             </div>
             <div class="card">
                 <p class="text-xs uppercase tracking-wider">Ganancia</p>

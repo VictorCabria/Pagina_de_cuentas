@@ -6,8 +6,10 @@ use App\Enums\Currency;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\Purchase;
+use App\Models\Renewal;
 use App\Models\Service;
 use App\Models\Setting;
+use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -41,7 +43,7 @@ class FinanceTest extends TestCase
 
         // Ganado 40.000 + 5 USD (20.000) = 60.000; invertido 2 USD = 8.000.
         $this->get(route('admin.finances'))->assertOk()
-            ->assertViewHas('totals', ['income' => 60000.0, 'investment' => 8000.0, 'profit' => 52000.0, 'orders' => 2, 'purchases' => 1])
+            ->assertViewHas('totals', ['income' => 60000.0, 'sales' => 60000.0, 'renewal_income' => 0, 'investment' => 8000.0, 'profit' => 52000.0, 'orders' => 2, 'renewals' => 0, 'purchases' => 1])
             ->assertSee('$52.000')
             ->assertSee('Noviembre 2026');
 
@@ -65,6 +67,26 @@ class FinanceTest extends TestCase
         $this->assertSame(30000.0, $monthly['2026-10']['profit']);
     }
 
+    public function test_renewals_count_as_income_in_the_month_they_were_paid(): void
+    {
+        $this->travelTo('2026-11-15');
+        Order::factory()->status(OrderStatus::Paid)->create(['total' => 40000]);
+        $subscription = Subscription::factory()->create();
+        Renewal::factory()->forSubscription($subscription)->create(['amount' => 15000, 'paid_on' => '2026-11-10']);
+        Renewal::factory()->forSubscription($subscription)->create(['amount' => 2, 'currency' => Currency::USD, 'paid_on' => '2026-10-10']);
+        $this->actingAs(User::factory()->create());
+
+        $response = $this->get(route('admin.finances'))->assertOk();
+
+        // Renovaciones: 15.000 + 2 USD (8.000) = 23.000.
+        $response->assertViewHas('totals', fn (array $totals) => $totals['income'] === 63000.0
+            && $totals['sales'] === 40000.0 && $totals['renewal_income'] === 23000.0 && $totals['renewals'] === 2);
+        $monthly = $response->viewData('monthly');
+        $this->assertSame(55000.0, $monthly['2026-11']['income']);
+        $this->assertSame(8000.0, $monthly['2026-10']['income']);
+        $this->assertSame(2, $response->viewData('products')[$subscription->service->name]['renewed']);
+    }
+
     public function test_paid_date_is_kept_when_order_moves_from_paid_to_delivered(): void
     {
         $order = Order::factory()->create();
@@ -85,7 +107,7 @@ class FinanceTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->get(route('admin.dashboard', ['moneda' => 'USD']))
             ->assertOk()
-            ->assertSee('Ganado (ventas)')
+            ->assertSee('Ganado')
             ->assertSee('US$10.00');
     }
 

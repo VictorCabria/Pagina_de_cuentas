@@ -713,3 +713,21 @@ window.addEventListener('pageshow', () => {
         });
     });
 });
+
+// Cuentas: al cambiar los meses de una renovación, el monto sugerido se multiplica
+// (mientras no lo hayan escrito a mano).
+document.querySelectorAll('[data-renew-form]').forEach((form) => {
+    if (form.hasAttribute('data-open')) form.showPopover(); // volvió con un error: se reabre
+    const perMonth = Number(form.dataset.perMonth);
+    const months = form.elements.months;
+    const amount = form.elements.amount;
+    if (!perMonth) return;
+    let edited = false;
+    amount.addEventListener('input', () => { edited = true; });
+    months.addEventListener('input', () => {
+        const count = Number(months.value);
+        if (!edited && Number.isInteger(count) && count > 0) {
+            amount.value = Math.round(perMonth * count * 100) / 100;
+        }
+    });
+});
