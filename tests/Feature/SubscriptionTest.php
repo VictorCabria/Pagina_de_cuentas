@@ -231,14 +231,39 @@ class SubscriptionTest extends TestCase
         $this->assertDatabaseHas('renewals', ['subscription_id' => $expired->id, 'amount' => 5, 'currency' => 'USD']);
     }
 
-    public function test_renew_without_payment_data_neither_extends_nor_records(): void
+    public function test_renew_without_months_or_date_neither_extends_nor_records(): void
     {
         $subscription = Subscription::factory()->create(['expires_on' => '2026-11-20']);
 
         $this->patch(route('admin.subscriptions.renew', $subscription), [])
-            ->assertSessionHasErrors(['months', 'amount', 'currency', 'paid_on']);
+            ->assertSessionHasErrors(['months', 'paid_on']);
 
         $this->assertSame('2026-11-20', $subscription->fresh()->expires_on->toDateString());
+        $this->assertDatabaseCount('renewals', 0);
+    }
+
+    public function test_renew_without_amount_charges_the_platform_plan_price(): void
+    {
+        $this->travelTo('2026-11-17');
+        $subscription = Subscription::factory()->create(['service_id' => $this->service('netflix')->id, 'expires_on' => '2026-11-20']);
+
+        // Hay plan de 3 meses (43.900): se cobra ese.
+        $this->patch(route('admin.subscriptions.renew', $subscription), ['months' => 3, 'paid_on' => '2026-11-17'])
+            ->assertSessionHasNoErrors();
+        // No hay plan de 2 meses: 2 × el de 1 mes (15.900).
+        $this->patch(route('admin.subscriptions.renew', $subscription), ['months' => 2, 'paid_on' => '2026-11-17']);
+
+        $this->assertDatabaseHas('renewals', ['subscription_id' => $subscription->id, 'months' => 3, 'amount' => 43900, 'currency' => 'COP']);
+        $this->assertDatabaseHas('renewals', ['subscription_id' => $subscription->id, 'months' => 2, 'amount' => 31800, 'currency' => 'COP']);
+    }
+
+    public function test_renew_without_amount_is_rejected_when_the_platform_has_no_price(): void
+    {
+        $subscription = Subscription::factory()->create(['expires_on' => '2026-11-20']);
+
+        $this->patch(route('admin.subscriptions.renew', $subscription), ['months' => 1, 'paid_on' => today()->toDateString()])
+            ->assertSessionHasErrors(['amount' => 'Esta plataforma no tiene precio en Servicios: escribe cuánto pagó.']);
+
         $this->assertDatabaseCount('renewals', 0);
     }
 
@@ -253,25 +278,22 @@ class SubscriptionTest extends TestCase
         $this->assertDatabaseCount('renewals', 0);
     }
 
-    public function test_renew_form_suggests_the_last_price_paid_per_month(): void
+    public function test_renew_form_shows_the_platform_price_over_what_was_paid_before(): void
     {
         $subscription = Subscription::factory()->create(['service_id' => $this->service('netflix')->id]);
         Renewal::factory()->forSubscription($subscription)->create(['months' => 3, 'amount' => 45000, 'currency' => 'COP']);
 
         $this->get(route('admin.subscriptions.index'))->assertOk()
-            ->assertSee('data-per-month="15000"', false)
-            ->assertSee('Sugerido: $15.000 por mes.');
+            ->assertSeeInOrder(['Se cobra', '$15.900']);
     }
 
-    public function test_renew_form_suggests_the_plan_price_of_the_order_per_month(): void
+    public function test_renew_form_uses_the_last_price_paid_when_the_platform_has_no_plans(): void
     {
-        $this->travelTo('2026-11-17');
-        $order = $this->paidOrderCandidate();
-        $this->patch(route('admin.orders.update', $order), ['status' => 'paid']);
+        $subscription = Subscription::factory()->create();
+        Renewal::factory()->forSubscription($subscription)->create(['months' => 3, 'amount' => 45000, 'currency' => 'COP']);
 
-        // Netflix 3 meses a 43.900: 14.633 por mes, redondeado a centenas.
-        $this->get(route('admin.subscriptions.index', ['servicio' => $this->service('netflix')->id]))->assertOk()
-            ->assertSee('data-per-month="14600"', false);
+        $this->get(route('admin.subscriptions.index'))->assertOk()
+            ->assertSeeInOrder(['Se cobra', '$15.000']);
     }
 
     public function test_account_shows_its_purchase_and_renewals_with_the_total_paid(): void

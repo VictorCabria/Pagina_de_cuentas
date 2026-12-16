@@ -9,6 +9,13 @@
             @method('PUT')
         @endif
 
+        @if (! $subscription->exists)
+            <p class="rounded-md bg-ink-800 px-4 py-2.5 text-sm">
+                ¿Es una venta? Agrégala mejor desde <a href="{{ route('admin.orders.create') }}" class="font-semibold text-accent underline">Órdenes → Nueva orden</a>:
+                se cobra el precio de Servicios, cuenta como ganancia y la cuenta aparece aquí sola. Este formulario no anota ningún pago.
+            </p>
+        @endif
+
         @if ($subscription->order)
             <p class="rounded-md bg-accent-soft px-4 py-2.5 text-sm text-accent">
                 Viene de la <a href="{{ route('admin.orders.show', $subscription->order) }}" class="font-semibold underline">orden {{ $subscription->order->number() }}</a>.

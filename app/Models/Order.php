@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Currency;
 use App\Enums\OrderStatus;
+use App\Support\CartLine;
 use App\Support\Phone;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 /**
  * Pedido enviado por WhatsApp. El pago y la entrega se coordinan en el chat.
@@ -76,6 +78,26 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    /**
+     * Guarda los productos con el precio que tienen ahora (tienda o panel).
+     *
+     * @param  Collection<int, CartLine>  $lines
+     */
+    public function addLines(Collection $lines): void
+    {
+        $this->items()->createMany($lines->map(fn (CartLine $line) => [
+            'plan_id' => $line->item instanceof Plan ? $line->item->id : null,
+            'combo_id' => $line->item instanceof Combo ? $line->item->id : null,
+            'service_name' => $line->item->cartTitle(),
+            'plan_name' => $line->item instanceof Plan ? $line->item->name : 'Incluye '.$line->item->includedLabel(),
+            'duration_months' => $line->item->duration_months,
+            'quantity' => $line->quantity,
+            'unit_price' => $line->price->final,
+            'original_price' => $line->price->original,
+            'discount' => $line->price->discount,
+        ])->all());
     }
 
     public function number(): string

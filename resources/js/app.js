@@ -714,20 +714,61 @@ window.addEventListener('pageshow', () => {
     });
 });
 
-// Cuentas: al cambiar los meses de una renovación, el monto sugerido se multiplica
-// (mientras no lo hayan escrito a mano).
+// Igual que Currency::round() y Currency::format() en PHP.
+const roundMoney = (amount, currency) => (currency === 'COP' ? Math.round(amount / 100) * 100 : Math.round(amount * 100) / 100);
+const formatMoney = (amount, currency) => (currency === 'COP'
+    ? '$' + amount.toLocaleString('es-CO', { maximumFractionDigits: 0 })
+    : 'US$' + amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+
+// Cuentas: al cambiar los meses de una renovación se muestra lo que se va a cobrar:
+// el plan de esa duración o el precio por mes multiplicado (igual que Subscription::renewalPrice()).
 document.querySelectorAll('[data-renew-form]').forEach((form) => {
     if (form.hasAttribute('data-open')) form.showPopover(); // volvió con un error: se reabre
-    const perMonth = Number(form.dataset.perMonth);
+    if (!form.dataset.pricing) return;
+    const pricing = JSON.parse(form.dataset.pricing);
     const months = form.elements.months;
+    const price = form.querySelector('[data-renew-price]');
     const amount = form.elements.amount;
-    if (!perMonth) return;
-    let edited = false;
-    amount.addEventListener('input', () => { edited = true; });
     months.addEventListener('input', () => {
         const count = Number(months.value);
-        if (!edited && Number.isInteger(count) && count > 0) {
-            amount.value = Math.round(perMonth * count * 100) / 100;
+        if (!Number.isInteger(count) || count < 1) return;
+        const total = pricing.by_duration[count] ?? roundMoney(pricing.per_month * count, pricing.currency);
+        price.textContent = formatMoney(Number(total), pricing.currency);
+        amount.placeholder = total;
+    });
+});
+
+// Órdenes → Nueva orden: agregar y quitar productos, y el total con los precios de cada moneda.
+document.querySelectorAll('[data-admin-order-form]').forEach((form) => {
+    const rows = form.querySelector('[data-order-rows]');
+    const template = form.querySelector('[data-order-template]');
+    const currency = form.elements.currency;
+    const total = form.querySelector('[data-order-total]');
+    let nextIndex = Date.now(); // no choca con los índices que vuelven tras un error
+
+    const updateTotal = () => {
+        let sum = 0;
+        rows.querySelectorAll('[data-order-row]').forEach((row) => {
+            const option = row.querySelector('[data-order-product]').selectedOptions[0];
+            const quantity = Number(row.querySelector('[data-order-quantity]').value) || 0;
+            if (option?.dataset.prices) sum += Number(JSON.parse(option.dataset.prices)[currency.value]) * quantity;
+        });
+        total.textContent = sum > 0 ? `${formatMoney(sum, currency.value)} ${currency.value}` : '—';
+        rows.querySelectorAll('[data-order-remove]').forEach((button) => { button.hidden = rows.children.length === 1; });
+    };
+
+    form.querySelector('[data-order-add]').addEventListener('click', () => {
+        rows.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__INDEX__', nextIndex++));
+        updateTotal();
+    });
+    rows.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-order-remove]');
+        if (button && rows.children.length > 1) {
+            button.closest('[data-order-row]').remove();
+            updateTotal();
         }
     });
+    form.addEventListener('input', updateTotal);
+    form.addEventListener('change', updateTotal);
+    updateTotal();
 });

@@ -108,7 +108,7 @@
                                                 <a href="{{ route('admin.subscriptions.send-credentials', $subscription) }}" target="_blank" rel="noopener"
                                                    class="btn px-2.5 py-1 text-xs bg-[#25d366]/15 text-[#4ade80] hover:bg-[#25d366]/25" title="Enviarle al cliente sus datos de acceso">Enviar datos</a>
                                             @endif
-                                            <x-renew-form :subscription="$subscription" :suggested="$subscription->suggestedMonthlyPrice($monthlyPlans->get($subscription->service_id))" :currencies="$currencies" />
+                                            <x-renew-form :subscription="$subscription" :pricing="$subscription->renewalPricing()" :currencies="$currencies" />
                                             <a href="{{ route('admin.subscriptions.edit', $subscription) }}" class="btn-ghost px-2.5 py-1 text-xs">Editar</a>
                                             <form method="POST" action="{{ route('admin.subscriptions.destroy', $subscription) }}"
                                                   onsubmit="return confirm('¿Eliminar la cuenta de {{ addslashes($subscription->customer_name) }}?')">

@@ -3,9 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Currency;
-use App\Models\Combo;
 use App\Models\Order;
-use App\Models\Plan;
 use App\Models\Setting;
 use App\Support\Cart;
 use App\Support\CartLine;
@@ -60,17 +58,7 @@ class OrderController extends Controller
                 'total' => $cart->total($lines),
             ]);
 
-            $order->items()->createMany($lines->map(fn (CartLine $line) => [
-                'plan_id' => $line->item instanceof Plan ? $line->item->id : null,
-                'combo_id' => $line->item instanceof Combo ? $line->item->id : null,
-                'service_name' => $line->item->cartTitle(),
-                'plan_name' => $line->item instanceof Plan ? $line->item->name : 'Incluye '.$line->item->includedLabel(),
-                'duration_months' => $line->item->duration_months,
-                'quantity' => $line->quantity,
-                'unit_price' => $line->price->final,
-                'original_price' => $line->price->original,
-                'discount' => $line->price->discount,
-            ])->all());
+            $order->addLines($lines);
 
             return $order;
         });

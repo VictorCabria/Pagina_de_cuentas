@@ -1,4 +1,8 @@
 <x-layouts.admin title="Órdenes">
+    <x-slot:actions>
+        <a href="{{ route('admin.orders.create') }}" class="btn-primary">+ Nueva orden</a>
+    </x-slot:actions>
+
     {{-- Filtro por estado --}}
     <div class="mb-6 flex flex-wrap gap-2">
         <a href="{{ route('admin.orders.index') }}"
@@ -16,7 +20,7 @@
     @if ($orders->isEmpty())
         <div class="card text-center">
             <p class="text-mist-100">{{ $status ? 'No hay órdenes '.Str::lower($status->label()).'s.' : 'Todavía no hay órdenes.' }}</p>
-            <p class="mt-1 text-sm">Cuando un cliente envíe su carrito por WhatsApp, la orden aparecerá aquí.</p>
+            <p class="mt-1 text-sm">Cuando un cliente envíe su carrito por WhatsApp, la orden aparecerá aquí. Las ventas por fuera de la tienda agrégalas con «Nueva orden».</p>
         </div>
     @else
         <div class="overflow-x-auto rounded-xl border border-ink-700">

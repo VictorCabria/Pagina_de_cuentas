@@ -70,7 +70,7 @@ Route::middleware(['auth', CheckExpiryAlerts::class])->prefix('admin')->name('ad
         ->names('promotions');
 
     Route::resource('ordenes', Admin\OrderController::class)
-        ->only(['index', 'show', 'update', 'destroy'])
+        ->only(['index', 'create', 'store', 'show', 'update', 'destroy'])
         ->parameters(['ordenes' => 'order'])
         ->names('orders');
 

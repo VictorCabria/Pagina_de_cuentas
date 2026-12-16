@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\Currency;
 use App\Http\Controllers\Controller;
-use App\Models\Plan;
 use App\Models\Service;
 use App\Models\Subscription;
 use App\Support\Phone;
@@ -33,7 +32,7 @@ class SubscriptionController extends Controller
         $filter = array_key_exists((string) $request->query('estado'), self::FILTERS) ? $request->query('estado') : null;
         $search = trim((string) $request->query('q'));
 
-        $subscriptions = Subscription::with(['service', 'order.items.plan', 'order.items.combo.plans', 'renewals'])
+        $subscriptions = Subscription::with(['service.plans', 'order.items.plan', 'order.items.combo.plans', 'renewals'])
             ->when($filter, fn (Builder $query) => $query->{self::FILTERS[$filter]}())
             ->when($request->integer('servicio'), fn (Builder $query, int $serviceId) => $query->where('service_id', $serviceId))
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
@@ -52,7 +51,6 @@ class SubscriptionController extends Controller
             'search' => $search,
             'serviceId' => $request->integer('servicio') ?: null,
             'services' => Service::ordered()->get(),
-            'monthlyPlans' => Plan::where('duration_months', 1)->orderBy('price_usd')->get()->unique('service_id')->keyBy('service_id'),
             'currencies' => Currency::cases(),
             'counts' => [
                 'todas' => Subscription::count(),
@@ -107,17 +105,26 @@ class SubscriptionController extends Controller
     {
         $data = $request->validate([
             'months' => ['required', 'integer', 'min:1', 'max:36'],
-            'amount' => ['required', 'numeric', 'min:0', 'max:999999999'],
-            'currency' => ['required', Rule::enum(Currency::class)],
+            'amount' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'currency' => ['required_with:amount', 'nullable', Rule::enum(Currency::class)],
             'paid_on' => ['required', 'date', 'before_or_equal:today'],
         ], [
             'paid_on.before_or_equal' => 'La fecha de pago no puede ser futura.',
         ]);
 
+        // Sin monto escrito se cobra el precio de la plataforma (el de sus planes en Servicios).
+        $price = filled($data['amount'] ?? null)
+            ? ['amount' => (float) $data['amount'], 'currency' => Currency::from($data['currency'])]
+            : $subscription->load('service.plans')->renewalPrice((int) $data['months']);
+
+        if ($price === null) {
+            return back()->withInput()->withErrors(['amount' => 'Esta plataforma no tiene precio en Servicios: escribe cuánto pagó.']);
+        }
+
         $renewal = $subscription->renew(
             (int) $data['months'],
-            (float) $data['amount'],
-            Currency::from($data['currency']),
+            $price['amount'],
+            $price['currency'],
             Carbon::parse($data['paid_on']),
         );
 

@@ -129,36 +129,80 @@ class Subscription extends Model
     }
 
     /**
-     * Precio de un mes para llenar el formulario de renovación: lo que pagó la última vez,
-     * o lo de su orden, o el plan de 1 mes de la plataforma. Null si no hay de dónde sacarlo.
+     * Precios con los que se cobra una renovación, sacados de los planes de la plataforma
+     * (los que se ponen en Servicios), en la moneda de su orden o la de los ajustes.
+     * Si la cuenta vino de un plan, se usan los planes del mismo tipo ("Perfil", "Cuenta completa").
+     * Sin planes, se usa lo último que pagó (renovación u orden). Null si no hay de dónde sacarlo.
      *
-     * @return array{amount: float, currency: Currency}|null
+     * @return array{currency: Currency, per_month: float, by_duration: array<int, float>}|null
      */
-    public function suggestedMonthlyPrice(?Plan $monthlyPlan = null): ?array
+    public function renewalPricing(): ?array
     {
+        $currency = $this->order?->currency ?? Currency::from(Setting::get('default_currency'));
+        $plans = $this->service->plans;
+
+        $orderedPlanName = $this->order?->items
+            ->first(fn (OrderItem $item) => $item->plan?->service_id === $this->service_id)
+            ?->plan->name;
+        if ($orderedPlanName !== null && $plans->contains('name', $orderedPlanName)) {
+            $plans = $plans->where('name', $orderedPlanName);
+        }
+
+        if ($plans->isNotEmpty()) {
+            $pricing = app(Pricing::class);
+            // Si hay dos planes con la misma duración, queda el más barato.
+            $byDuration = $plans->sortByDesc('price_usd')
+                ->mapWithKeys(fn (Plan $plan) => [$plan->duration_months => $pricing->base($plan, $currency)])
+                ->sortKeys()
+                ->all();
+            $shortest = array_key_first($byDuration);
+
+            return [
+                'currency' => $currency,
+                'per_month' => $currency->round($byDuration[$shortest] / max(1, $shortest)),
+                'by_duration' => $byDuration,
+            ];
+        }
+
         $lastRenewal = $this->renewals->sortByDesc('paid_on')->first();
         if ($lastRenewal) {
             return [
-                'amount' => $lastRenewal->currency->round((float) $lastRenewal->amount / max(1, $lastRenewal->months)),
                 'currency' => $lastRenewal->currency,
+                'per_month' => $lastRenewal->currency->round((float) $lastRenewal->amount / max(1, $lastRenewal->months)),
+                'by_duration' => [],
             ];
         }
 
         $initial = $this->initialPayment();
         if ($initial && $initial['amount'] !== null) {
             return [
-                'amount' => $initial['currency']->round($initial['amount'] / max(1, $initial['months'])),
                 'currency' => $initial['currency'],
+                'per_month' => $initial['currency']->round($initial['amount'] / max(1, $initial['months'])),
+                'by_duration' => [],
             ];
         }
 
-        if ($monthlyPlan) {
-            $currency = Currency::from(Setting::get('default_currency'));
+        return null;
+    }
 
-            return ['amount' => app(Pricing::class)->base($monthlyPlan, $currency), 'currency' => $currency];
+    /**
+     * Lo que se cobra por renovar estos meses: el plan de esa duración si existe,
+     * o el precio por mes multiplicado.
+     *
+     * @return array{amount: float, currency: Currency}|null
+     */
+    public function renewalPrice(int $months): ?array
+    {
+        $pricing = $this->renewalPricing();
+
+        if ($pricing === null) {
+            return null;
         }
 
-        return null;
+        return [
+            'amount' => $pricing['by_duration'][$months] ?? $pricing['currency']->round($pricing['per_month'] * $months),
+            'currency' => $pricing['currency'],
+        ];
     }
 
     /** Vendidas en la tienda a las que todavía no se les puso el correo. */
