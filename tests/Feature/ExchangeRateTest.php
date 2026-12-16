@@ -83,6 +83,7 @@ class ExchangeRateTest extends TestCase
 
         $this->put(route('admin.settings.update'), [
             'store_name' => 'Tienda', 'rate_mode' => 'auto', 'usd_to_cop' => '9999', 'default_currency' => 'COP',
+            'business_open' => '08:00', 'business_close' => '23:00',
         ])->assertRedirect(route('admin.settings.edit'));
 
         $this->assertSame('auto', Setting::get('rate_mode'));

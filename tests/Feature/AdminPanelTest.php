@@ -108,14 +108,14 @@ class AdminPanelTest extends TestCase
     {
         config(['app.url' => 'https://dominio-viejo.example.com']);
 
-        $service = Service::factory()->create(['logo' => 'images/services/netflix.svg']);
+        $service = Service::create(['name' => 'Netflix', 'logo' => 'images/services/netflix.svg']);
 
         $this->assertSame('/images/services/netflix.svg', $service->logoUrl());
     }
 
     public function test_link_to_a_bundled_logo_on_an_old_domain_uses_the_current_domain(): void
     {
-        $service = Service::factory()->create(['logo' => 'https://dominio-viejo.example.com/images/services/netflix.svg']);
+        $service = Service::create(['name' => 'Netflix', 'logo' => 'https://dominio-viejo.example.com/images/services/netflix.svg']);
 
         $this->assertSame('/images/services/netflix.svg', $service->logoUrl());
     }
