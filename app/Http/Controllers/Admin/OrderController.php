@@ -134,12 +134,27 @@ class OrderController extends Controller
         return back()->with('status', $message);
     }
 
+    /**
+     * Borra la orden y las cuentas que se crearon con ella, para que deje de contar
+     * en Cuentas, Clientes y Finanzas. Las renovaciones ya cobradas se conservan.
+     */
     public function destroy(Order $order): RedirectResponse
     {
         $number = $order->number();
-        $order->delete();
 
-        return redirect()->route('admin.orders.index')->with('status', "Orden {$number} eliminada.");
+        $deletedAccounts = DB::transaction(function () use ($order) {
+            $deletedAccounts = $order->subscriptions()->delete();
+            $order->delete();
+
+            return $deletedAccounts;
+        });
+
+        $message = "Orden {$number} eliminada";
+        $message .= $deletedAccounts > 0
+            ? " junto con {$deletedAccounts} ".($deletedAccounts === 1 ? 'cuenta' : 'cuentas').'.'
+            : '.';
+
+        return redirect()->route('admin.orders.index')->with('status', $message);
     }
 
     /**

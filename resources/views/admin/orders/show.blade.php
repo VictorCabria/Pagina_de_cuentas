@@ -81,7 +81,7 @@
             </form>
 
             <form method="POST" action="{{ route('admin.orders.destroy', $order) }}"
-                  onsubmit="return confirm('¿Eliminar la orden {{ $order->number() }}? No se puede deshacer.')">
+                  onsubmit="return confirm('¿Eliminar la orden {{ $order->number() }}{{ $order->subscriptions->isNotEmpty() ? ' y sus '.$order->subscriptions->count().' '.($order->subscriptions->count() === 1 ? 'cuenta' : 'cuentas') : '' }}? No se puede deshacer.')">
                 @csrf
                 @method('DELETE')
                 <button class="btn-danger w-full">Eliminar orden</button>

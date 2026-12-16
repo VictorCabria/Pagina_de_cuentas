@@ -6,6 +6,8 @@ use App\Enums\Currency;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\Plan;
+use App\Models\Renewal;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Support\Finances;
 use Database\Seeders\CatalogSeeder;
@@ -66,6 +68,24 @@ class AdminOrderTest extends TestCase
         $this->delete(route('admin.orders.destroy', $order))->assertRedirect(route('admin.orders.index'));
 
         $this->assertModelMissing($order);
+    }
+
+    public function test_deleting_an_order_deletes_its_accounts_but_keeps_their_renewals(): void
+    {
+        $order = Order::factory()->create();
+        $account = Subscription::factory()->for($order)->create();
+        $renewal = Renewal::factory()->forSubscription($account)->create();
+        $otherAccount = Subscription::factory()->create();
+        $this->actingAs(User::factory()->create());
+
+        $this->delete(route('admin.orders.destroy', $order))
+            ->assertRedirect(route('admin.orders.index'))
+            ->assertSessionHas('status', "Orden {$order->number()} eliminada junto con 1 cuenta.");
+
+        $this->assertModelMissing($order);
+        $this->assertModelMissing($account);
+        $this->assertModelExists($renewal);
+        $this->assertModelExists($otherAccount);
     }
 
     private function netflixMonthly(): Plan
