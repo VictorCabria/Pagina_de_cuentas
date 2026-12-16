@@ -32,14 +32,14 @@
 </head>
 <body class="min-h-screen bg-ink-950 font-sans text-mist-400 antialiased">
     <div class="lg:flex">
-        <aside class="border-b border-ink-700 bg-ink-900 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:border-r lg:border-b-0">
+        <aside class="border-b border-ink-700 bg-ink-900 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-b-0">
             <div class="flex items-center justify-between px-6 py-5 lg:block">
                 <a href="{{ route('admin.dashboard') }}" class="flex items-center">
                     <x-brand-logo class="h-10" />
                 </a>
                 <a href="{{ route('home') }}" target="_blank" class="text-xs text-mist-400 hover:text-accent lg:mt-2 lg:block">Ver tienda ↗</a>
             </div>
-            <nav class="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:pb-0">
+            <nav class="flex gap-1 overflow-x-auto px-3 pb-3 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-3">
                 @foreach ($nav as $item)
                     @php($active = request()->routeIs(...(array) $item['match']))
                     <a href="{{ route($item['route']) }}"
@@ -55,7 +55,7 @@
                     </a>
                 @endforeach
             </nav>
-            <form method="POST" action="{{ route('logout') }}" class="hidden px-3 lg:absolute lg:bottom-6 lg:block lg:w-full">
+            <form method="POST" action="{{ route('logout') }}" class="hidden border-t border-ink-700 px-3 py-4 lg:block">
                 @csrf
                 <button class="w-full rounded-md px-3 py-2 text-left text-sm text-mist-400 hover:bg-ink-800 hover:text-mist-100">
                     Cerrar sesión
