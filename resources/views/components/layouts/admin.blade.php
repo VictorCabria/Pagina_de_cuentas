@@ -1,17 +1,29 @@
 @props(['title' => 'Panel'])
 
 @php
+    // Con 'children' es una sección desplegable; sin ellos, un enlace directo.
     $nav = [
         ['route' => 'admin.dashboard', 'match' => 'admin.dashboard', 'label' => 'Inicio'],
-        ['route' => 'admin.finances', 'match' => 'admin.finances', 'label' => 'Finanzas'],
-        ['route' => 'admin.purchases.index', 'match' => 'admin.purchases.*', 'label' => 'Inversión'],
-        ['route' => 'admin.orders.index', 'match' => 'admin.orders.*', 'label' => 'Órdenes', 'badge' => \App\Models\Order::where('status', 'pending')->count()],
-        ['route' => 'admin.subscriptions.index', 'match' => 'admin.subscriptions.*', 'label' => 'Cuentas', 'badge' => \App\Models\Subscription::missingAccount()->count()],
-        ['route' => 'admin.customers.index', 'match' => 'admin.customers.*', 'label' => 'Clientes'],
-        ['route' => 'admin.services.index', 'match' => ['admin.services.*', 'admin.plans.*'], 'label' => 'Servicios'],
-        ['route' => 'admin.combos.index', 'match' => 'admin.combos.*', 'label' => 'Combos'],
-        ['route' => 'admin.categories.index', 'match' => 'admin.categories.*', 'label' => 'Categorías'],
-        ['route' => 'admin.promotions.index', 'match' => 'admin.promotions.*', 'label' => 'Promociones'],
+        ['label' => 'Ventas', 'children' => [
+            ['route' => 'admin.orders.index', 'match' => 'admin.orders.*', 'label' => 'Órdenes', 'badge' => \App\Models\Order::where('status', 'pending')->count()],
+            ['route' => 'admin.subscriptions.index', 'match' => 'admin.subscriptions.*', 'label' => 'Cuentas', 'badge' => \App\Models\Subscription::missingAccount()->count()],
+            ['route' => 'admin.customers.index', 'match' => 'admin.customers.*', 'label' => 'Clientes'],
+        ]],
+        ['label' => 'Inventario', 'children' => [
+            ['route' => 'admin.own-accounts.index', 'match' => 'admin.own-accounts.*', 'label' => 'Nuestras cuentas'],
+            ['route' => 'admin.suppliers.index', 'match' => 'admin.suppliers.*', 'label' => 'Proveedores'],
+        ]],
+        ['label' => 'Finanzas', 'children' => [
+            ['route' => 'admin.finances', 'match' => 'admin.finances', 'label' => 'Resumen'],
+            ['route' => 'admin.purchases.index', 'match' => 'admin.purchases.*', 'label' => 'Inversión'],
+            ['route' => 'admin.budget.index', 'match' => 'admin.budget.*', 'label' => 'Presupuesto'],
+        ]],
+        ['label' => 'Tienda', 'children' => [
+            ['route' => 'admin.services.index', 'match' => ['admin.services.*', 'admin.plans.*'], 'label' => 'Servicios'],
+            ['route' => 'admin.combos.index', 'match' => 'admin.combos.*', 'label' => 'Combos'],
+            ['route' => 'admin.categories.index', 'match' => 'admin.categories.*', 'label' => 'Categorías'],
+            ['route' => 'admin.promotions.index', 'match' => 'admin.promotions.*', 'label' => 'Promociones'],
+        ]],
         ['route' => 'admin.notifications.index', 'match' => 'admin.notifications.*', 'label' => 'Notificaciones', 'badge' => auth()->user()->unreadNotifications()->count()],
         ['route' => 'admin.settings.edit', 'match' => 'admin.settings.*', 'label' => 'Monedas y ajustes'],
     ];
@@ -41,18 +53,28 @@
             </div>
             <nav class="flex gap-1 overflow-x-auto px-3 pb-3 lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-3">
                 @foreach ($nav as $item)
-                    @php($active = request()->routeIs(...(array) $item['match']))
-                    <a href="{{ route($item['route']) }}"
-                       @class([
-                           'whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition',
-                           'bg-accent-soft text-accent' => $active,
-                           'text-mist-300 hover:bg-ink-800 hover:text-mist-100' => ! $active,
-                       ])>
-                        {{ $item['label'] }}
-                        @if (! empty($item['badge']))
-                            <span class="ml-1.5 rounded-full bg-pink-500 px-1.5 py-0.5 text-[10px] font-bold text-white">{{ $item['badge'] }}</span>
-                        @endif
-                    </a>
+                    @if (isset($item['children']))
+                        @php($open = collect($item['children'])->contains(fn (array $child) => request()->routeIs(...(array) $child['match'])))
+                        @php($pending = collect($item['children'])->sum(fn (array $child) => $child['badge'] ?? 0))
+                        <div class="flex shrink-0 lg:block">
+                            <button type="button" data-submenu-toggle aria-expanded="{{ $open ? 'true' : 'false' }}" aria-controls="submenu-{{ $loop->index }}"
+                                    class="group flex w-full items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm font-medium text-mist-300 transition hover:bg-ink-800 hover:text-mist-100 aria-expanded:text-mist-100">
+                                {{ $item['label'] }}
+                                @if ($pending)
+                                    <span class="rounded-full bg-pink-500 px-1.5 py-0.5 text-[10px] font-bold text-white group-aria-expanded:hidden">{{ $pending }}</span>
+                                @endif
+                                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                                     class="ml-auto size-4 shrink-0 text-mist-400 transition-transform group-aria-expanded:rotate-180"><path d="m5 7.5 5 5 5-5" /></svg>
+                            </button>
+                            <div id="submenu-{{ $loop->index }}" class="flex gap-1 lg:mt-1 lg:ml-3 lg:flex-col lg:border-l lg:border-ink-700 lg:pl-2" @if (! $open) hidden @endif>
+                                @foreach ($item['children'] as $child)
+                                    <x-admin-nav-link :item="$child" />
+                                @endforeach
+                            </div>
+                        </div>
+                    @else
+                        <x-admin-nav-link :item="$item" />
+                    @endif
                 @endforeach
             </nav>
             <form method="POST" action="{{ route('logout') }}" class="hidden border-t border-ink-700 px-3 py-4 lg:block">

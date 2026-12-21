@@ -1,11 +1,11 @@
 {{-- Datos de acceso de una cuenta, enmascarados. Los reales solo se piden al servidor
      con el ojo (ver/ocultar) o con copiar (va directo al portapapeles, sin mostrarse). --}}
-@props(['subscription'])
+@props(['subscription', 'url' => null])
 
 @php($copyButton = 'grid size-6 shrink-0 place-items-center rounded-md text-mist-400 transition hover:bg-ink-700 hover:text-mist-100')
 
 <div {{ $attributes->merge(['class' => 'group relative w-fit min-w-56 max-w-xs rounded-lg border border-ink-700 bg-ink-900/60 py-2 pr-2 pl-3 text-xs']) }}
-     data-secrets data-secrets-url="{{ route('admin.subscriptions.secrets', $subscription) }}">
+     data-secrets data-secrets-url="{{ $url ?? route('admin.subscriptions.secrets', $subscription) }}">
     <div class="flex items-center gap-2">
         <x-icon name="Email" class="size-3.5 shrink-0 text-mist-400" />
         <span class="min-w-0 flex-1 truncate text-sm text-mist-100" data-secret="email">{{ \App\Support\Mask::email($subscription->account_email) }}</span>

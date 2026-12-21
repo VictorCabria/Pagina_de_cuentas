@@ -772,3 +772,12 @@ document.querySelectorAll('[data-admin-order-form]').forEach((form) => {
     form.addEventListener('change', updateTotal);
     updateTotal();
 });
+
+// Admin: abre y cierra los submenús de la barra lateral.
+document.querySelectorAll('[data-submenu-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(open));
+        document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
+    });
+});

@@ -35,6 +35,12 @@ Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')-
 Route::middleware(['auth', CheckExpiryAlerts::class])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', Admin\DashboardController::class)->name('dashboard');
     Route::get('finanzas', Admin\FinanceController::class)->name('finances');
+    Route::prefix('finanzas')->group(function () {
+        Route::resource('presupuesto', Admin\BudgetItemController::class)
+            ->except('show')
+            ->parameters(['presupuesto' => 'budgetItem'])
+            ->names('budget');
+    });
     Route::resource('inversion', Admin\PurchaseController::class)
         ->except('show')
         ->parameters(['inversion' => 'purchase'])
@@ -90,6 +96,18 @@ Route::middleware(['auth', CheckExpiryAlerts::class])->prefix('admin')->name('ad
         ->except('show')
         ->parameters(['cuentas' => 'subscription'])
         ->names('subscriptions');
+
+    Route::get('nuestras-cuentas/{ownAccount}/datos', [Admin\OwnAccountController::class, 'secrets'])
+        ->middleware('throttle:30,1')
+        ->name('own-accounts.secrets');
+    Route::resource('nuestras-cuentas', Admin\OwnAccountController::class)
+        ->except('show')
+        ->parameters(['nuestras-cuentas' => 'ownAccount'])
+        ->names('own-accounts');
+    Route::resource('proveedores', Admin\SupplierController::class)
+        ->except('show')
+        ->parameters(['proveedores' => 'supplier'])
+        ->names('suppliers');
 
     Route::get('clientes', [Admin\CustomerController::class, 'index'])->name('customers.index');
 
