@@ -17,18 +17,18 @@
 <article
    data-service data-category="{{ $service->category?->slug }}"
    data-name="{{ Str::lower(Str::ascii($service->name.' '.$service->tagline)) }}"
-   {{ $attributes->class(['group relative isolate flex flex-col rounded-3xl bg-shop-card p-5 pb-3 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/40 motion-reduce:transition-none motion-reduce:hover:translate-y-0']) }}>
+   {{ $attributes->class(['group relative isolate flex flex-col rounded-3xl bg-shop-card p-5 pt-8 pb-3 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/40 motion-reduce:transition-none motion-reduce:hover:translate-y-0']) }}>
     {{-- El color de la plataforma se difumina desde la esquina --}}
     <span class="pointer-events-none absolute inset-0 -z-10 rounded-3xl opacity-50 transition duration-300 group-hover:opacity-75 motion-reduce:transition-none" aria-hidden="true"
           style="background: radial-gradient(130% 90% at 0 0, {{ $inStock ? $service->color : '#475569' }}, transparent 70%)"></span>
 
-    {{-- Etiqueta montada en el borde: no le quita espacio al nombre --}}
+    {{-- Etiqueta dentro de la tarjeta, en la esquina: no le quita espacio al nombre --}}
     @if (! $inStock)
-        <span class="absolute -top-2.5 right-5 z-10 rounded-full bg-rose-500 px-2.5 py-0.5 text-xs font-extrabold tracking-wider text-white uppercase">Agotado</span>
+        <span class="absolute top-0 right-0 rounded-tr-3xl rounded-bl-2xl bg-rose-500 px-4 py-1 text-xs font-extrabold tracking-wider text-white uppercase">Agotado</span>
     @elseif ($discount > 0)
-        <span class="absolute -top-2.5 right-5 z-10 rounded-full bg-pink-400 px-2.5 py-0.5 text-xs font-bold text-pink-950">-{{ $discount }}%</span>
+        <span class="absolute top-0 right-0 rounded-tr-3xl rounded-bl-2xl bg-pink-400 px-4 py-1 text-xs font-bold text-pink-950">-{{ $discount }}%</span>
     @elseif ($service->is_featured)
-        <span class="absolute -top-2.5 right-5 z-10 rounded-full bg-cyan-900 px-2.5 py-0.5 text-xs font-semibold text-cyan-200 ring-1 ring-cyan-500/40">Popular</span>
+        <span class="absolute top-0 right-0 rounded-tr-3xl rounded-bl-2xl bg-cyan-400/20 px-4 py-1 text-xs font-semibold text-cyan-200">Popular</span>
     @endif
 
     <div class="mb-4 flex items-center gap-3">

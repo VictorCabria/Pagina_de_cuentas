@@ -74,7 +74,7 @@
                 </div>
                 <p class="max-w-sm text-sm text-slate-400">Autodesk, Microsoft 365, Adobe Creative Cloud y más, activados en tu propia cuenta.</p>
             </div>
-            <div class="mt-8 grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+            <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 @foreach ($licenses as $license)
                     <x-service-card :service="$license" :currency="$currency" />
                 @endforeach
@@ -101,7 +101,7 @@
             @endforeach
         </div>
 
-        <div class="mt-6 grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+        <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             @foreach ($services as $service)
                 <x-service-card :service="$service" :currency="$currency" />
             @endforeach
