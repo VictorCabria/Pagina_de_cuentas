@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Currency;
 use App\Models\Combo;
 use App\Models\Order;
 use App\Models\Renewal;
@@ -9,6 +10,7 @@ use App\Models\Service;
 use App\Models\Setting;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Support\CartLine;
 use App\Support\SubscriptionsSpreadsheet;
 use Database\Seeders\CatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -255,6 +257,24 @@ class SubscriptionTest extends TestCase
 
         $this->assertDatabaseHas('renewals', ['subscription_id' => $subscription->id, 'months' => 3, 'amount' => 43900, 'currency' => 'COP']);
         $this->assertDatabaseHas('renewals', ['subscription_id' => $subscription->id, 'months' => 2, 'amount' => 31800, 'currency' => 'COP']);
+    }
+
+    public function test_renew_charges_the_price_of_the_plan_type_that_was_ordered(): void
+    {
+        $disney = $this->service('disney');
+        $disney->plans()->delete();
+        $disney->plans()->create(['name' => 'Perfil', 'tier' => 'standard', 'duration_months' => 1, 'price_usd' => 3, 'price_cop' => 9900]);
+        $premium = $disney->plans()->create(['name' => 'Perfil', 'tier' => 'premium', 'duration_months' => 1, 'price_usd' => 4, 'price_cop' => 14900]);
+
+        $order = Order::factory()->create(['currency' => 'COP']);
+        $order->addLines(collect([new CartLine($premium, $premium->price(Currency::COP), 1)]));
+        $this->assertSame('Premium · Perfil', $order->items()->sole()->plan_name);
+
+        $subscription = Subscription::factory()->create(['service_id' => $disney->id, 'order_id' => $order->id]);
+        $this->patch(route('admin.subscriptions.renew', $subscription), ['months' => 1, 'paid_on' => today()->toDateString()])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('renewals', ['subscription_id' => $subscription->id, 'amount' => 14900]);
     }
 
     public function test_renew_without_amount_is_rejected_when_the_platform_has_no_price(): void

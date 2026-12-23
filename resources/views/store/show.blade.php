@@ -1,5 +1,5 @@
 <x-layouts.store :currency="$currency" :title="$service->name" :description="$service->tagline">
-    <div class="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
+    <div class="mx-auto max-w-shop px-4 pt-8 sm:px-6 lg:px-8">
         <nav class="text-sm text-slate-500" aria-label="Ruta">
             <a href="{{ route('home') }}" class="hover:text-cyan-300">Inicio</a>
             <span class="mx-1.5">/</span>
@@ -58,42 +58,46 @@
                 <form method="POST" action="{{ route('cart.store') }}">
                 @csrf
                 <div class="mt-6 space-y-3">
-                    @forelse ($service->plans as $plan)
-                        @php
-                            $price = $plan->price($currency);
-                            $purchasable = $plan->purchasable();
-                        @endphp
-                        <label @class([
-                            'relative flex cursor-pointer items-center gap-4 rounded-2xl p-4 ring-1 transition has-checked:bg-cyan-500/10 has-checked:ring-2 has-checked:ring-cyan-500',
-                            'ring-white/10 hover:ring-cyan-500/50' => $purchasable,
-                            'cursor-not-allowed opacity-50 ring-white/10' => ! $purchasable,
-                        ])>
-                            <input type="radio" name="plan_id" value="{{ $plan->id }}" class="size-4 accent-cyan-600"
-                                   data-total="{{ $price->formatted() }}"
-                                   @checked($selectedPlan?->is($plan)) @disabled(! $purchasable)>
-                            <span class="min-w-0 flex-1">
-                                <span class="block font-semibold text-white">{{ $plan->durationLabel() }}</span>
-                                <span class="block text-sm text-slate-400">{{ $plan->name }}
-                                    @if ($plan->duration_months > 1 && ! $price->isFree())
-                                        · {{ $price->formattedPerMonth() }}/mes
+                    @if ($plansByTier->isNotEmpty())
+                        {{-- Primero el tipo de plan; debajo, solo las duraciones de ese tipo --}}
+                        @php($groups = $untieredPlans->isEmpty() ? $plansByTier : $plansByTier->put('other', $untieredPlans))
+                        @php($selectedGroup = $selectedPlan ? ($selectedPlan->tier?->value ?? 'other') : $groups->keys()->first())
+                        <div class="grid auto-cols-fr grid-flow-col gap-1.5 rounded-2xl bg-shop-deep p-1.5" role="group" aria-label="Tipo de plan">
+                            @foreach ($groups as $key => $groupPlans)
+                                @php($tier = $groupPlans->first()->tier)
+                                @php($soldOut = ! $groupPlans->contains(fn ($plan) => $plan->purchasable()))
+                                <button type="button" data-tier-tab="{{ $key }}" aria-pressed="{{ $key === $selectedGroup ? 'true' : 'false' }}" @disabled($soldOut)
+                                        @class([
+                                            'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl px-2 py-3 text-sm font-semibold text-slate-400 transition enabled:hover:text-white disabled:cursor-not-allowed disabled:opacity-50 sm:flex-row',
+                                            'aria-pressed:bg-amber-400/15 aria-pressed:text-amber-200 aria-pressed:ring-1 aria-pressed:ring-amber-400/60' => $tier === \App\Enums\PlanTier::Premium,
+                                            'aria-pressed:bg-cyan-500/15 aria-pressed:text-white aria-pressed:ring-1 aria-pressed:ring-cyan-500/60' => $tier !== \App\Enums\PlanTier::Premium,
+                                        ])>
+                                    @if ($tier)
+                                        <x-tier-icon :tier="$tier" />
                                     @endif
-                                </span>
-                            </span>
-                            <span class="text-right">
-                                @if (! $purchasable)
-                                    <span class="rounded-full bg-rose-500/15 px-2.5 py-1 text-xs font-bold text-rose-400 uppercase">Agotado</span>
-                                @else
-                                    @if ($price->hasDiscount())
-                                        <span class="mb-0.5 inline-block rounded-full bg-pink-400 px-2 py-0.5 text-[11px] font-bold text-pink-950">-{{ $price->discount }}%</span>
-                                        <span class="block text-xs text-slate-500 line-through">{{ $price->formattedOriginal() }}</span>
+                                    {{ $tier?->label() ?? 'Otros' }}
+                                    @if ($soldOut)
+                                        <span class="text-xs font-bold text-rose-400">Agotado</span>
                                     @endif
-                                    <span class="block font-display text-lg font-bold text-cyan-400">{{ $price->formatted() }}</span>
-                                @endif
-                            </span>
-                        </label>
-                    @empty
+                                </button>
+                            @endforeach
+                        </div>
+                        @foreach ($groups as $key => $groupPlans)
+                            <div class="space-y-3" data-tier-panel="{{ $key }}" @if ($key !== $selectedGroup) hidden @endif>
+                                @foreach ($groupPlans as $plan)
+                                    <x-plan-option :plan="$plan" :currency="$currency" :selected="$selectedPlan?->is($plan) ?? false" />
+                                @endforeach
+                            </div>
+                        @endforeach
+                    @else
+                        @foreach ($untieredPlans as $plan)
+                            <x-plan-option :plan="$plan" :currency="$currency" :selected="$selectedPlan?->is($plan) ?? false" />
+                        @endforeach
+                    @endif
+
+                    @if ($service->plans->isEmpty())
                         <p class="rounded-2xl bg-white/5 p-6 text-center text-sm">Este servicio todavía no tiene planes.</p>
-                    @endforelse
+                    @endif
                 </div>
 
                 <div class="mt-6 rounded-2xl bg-white/5 p-5">

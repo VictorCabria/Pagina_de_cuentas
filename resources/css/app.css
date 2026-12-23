@@ -27,6 +27,9 @@
     --color-shop-card: #111a33;
     --color-shop-deep: #060a16;
 
+    /* Ancho máximo de la tienda */
+    --container-shop: 96rem;
+
     --animate-marquee: marquee 35s linear infinite;
     --animate-float: float 7s ease-in-out infinite;
 

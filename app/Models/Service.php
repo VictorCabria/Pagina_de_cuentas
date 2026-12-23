@@ -82,17 +82,77 @@ class Service extends Model
     }
 
     /**
-     * Un plan por cada nombre distinto (Estándar, Premium...), para listarlos en la tarjeta:
-     * el disponible de menor duración, o el primero si todos los de ese nombre están agotados.
+     * Un plan por cada tipo (Básico, Estándar, Premium) para listarlos en la tarjeta: el disponible
+     * de menor duración, o el primero si todos los de ese tipo están agotados.
+     * Vacío si no hay ninguno disponible con tipo: la tarjeta muestra el "desde ..." normal.
      *
      * @return Collection<int, Plan>
      */
     public function planTiers(): Collection
     {
-        return $this->plans->toBase()
-            ->groupBy('name')
+        $plans = $this->plans->toBase()->whereNotNull('tier');
+
+        if (! $plans->contains('is_available', true)) {
+            return collect();
+        }
+
+        return $plans
+            ->groupBy(fn (Plan $plan) => $plan->tier->value)
             ->map(fn (Collection $plans) => $plans->where('is_available', true)->sortBy('duration_months')->first() ?? $plans->first())
+            ->sortBy(fn (Plan $plan) => $plan->tier->rank())
             ->values();
+    }
+
+    /**
+     * Planes con tipo, agrupados de Básico a Premium y cada grupo de menor a mayor duración,
+     * para elegir primero el tipo y luego el tiempo en la página del servicio.
+     *
+     * @return Collection<string, Collection<int, Plan>>
+     */
+    public function plansByTier(): Collection
+    {
+        return $this->plans->toBase()
+            ->whereNotNull('tier')
+            ->sortBy([
+                fn (Plan $a, Plan $b) => $a->tier->rank() <=> $b->tier->rank(),
+                fn (Plan $a, Plan $b) => $a->duration_months <=> $b->duration_months,
+            ])
+            ->groupBy(fn (Plan $plan) => $plan->tier->value);
+    }
+
+    /**
+     * Filas de la tabla de precios de la tarjeta: un plan por tipo o, si no usa tipos,
+     * sus planes de menor a mayor duración.
+     *
+     * @return Collection<int, Plan>
+     */
+    public function priceRows(): Collection
+    {
+        $tiers = $this->planTiers();
+
+        if ($tiers->isNotEmpty()) {
+            return $tiers;
+        }
+
+        $plans = $this->plans->toBase();
+        $untiered = $plans->whereNull('tier');
+
+        return ($untiered->isNotEmpty() ? $untiered : $plans)->sortBy('duration_months')->values();
+    }
+
+    /** Porcentaje que se ahorra por mes frente al plan de 1 mes del mismo tipo y nombre (0 si no hay con qué comparar). */
+    public function savingsPercent(Plan $plan, Currency $currency): int
+    {
+        $monthly = $this->plans->first(fn (Plan $other) => $other->is_available
+            && $other->duration_months === 1
+            && $other->tier === $plan->tier
+            && $other->name === $plan->name);
+
+        if ($monthly === null || $plan->duration_months === 1 || $monthly->price($currency)->isFree()) {
+            return 0;
+        }
+
+        return max(0, (int) round(100 * (1 - $plan->price($currency)->perMonth() / $monthly->price($currency)->final)));
     }
 
     /** Mayor descuento vigente entre sus planes (0 si no hay promoción). */

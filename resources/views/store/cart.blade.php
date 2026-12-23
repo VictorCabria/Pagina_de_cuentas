@@ -1,5 +1,5 @@
 <x-layouts.store :currency="$currency" title="Tu carrito">
-    <div class="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
+    <div class="mx-auto max-w-shop px-4 pt-8 sm:px-6 lg:px-8">
         <h1 class="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">Tu carrito</h1>
         <p class="mt-1 text-sm text-slate-400">Revisa tu pedido y envíalo por WhatsApp. El pago lo coordinamos por el chat.</p>
 

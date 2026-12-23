@@ -176,7 +176,7 @@ class OrderController extends Controller
             ->get()
             ->sortBy(fn (Plan $plan) => [$plan->service->sort_order, $plan->service->name, $plan->sort_order, $plan->duration_months])
             ->groupBy(fn (Plan $plan) => $plan->service->name)
-            ->map(fn (Collection $plans) => $plans->map(fn (Plan $plan) => $option($plan, "{$plan->service->name} – {$plan->name} ({$plan->durationLabel()})"))->values()->all());
+            ->map(fn (Collection $plans) => $plans->map(fn (Plan $plan) => $option($plan, "{$plan->service->name} – {$plan->fullName()} ({$plan->durationLabel()})"))->values()->all());
 
         $combos = Combo::with('plans.service')->active()->ordered()->get()
             ->map(fn (Combo $combo) => $option($combo, "{$combo->name} ({$combo->includedLabel()}, {$combo->durationLabel()})"))

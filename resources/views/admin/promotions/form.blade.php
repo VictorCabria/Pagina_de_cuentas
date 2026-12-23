@@ -35,7 +35,7 @@
         </div>
         <div data-scope-target="plan">
             <x-select name="plan_id" label="Plan" :value="$promotion->plan_id" placeholder="Elige un plan"
-                      :options="$plans->mapWithKeys(fn ($p) => [$p->id => $p->service->name.' · '.$p->name.' ('.$p->durationLabel().')'])" />
+                      :options="$plans->mapWithKeys(fn ($p) => [$p->id => $p->service->name.' · '.$p->fullName().' ('.$p->durationLabel().')'])" />
         </div>
 
         <div class="grid gap-5 sm:grid-cols-2">

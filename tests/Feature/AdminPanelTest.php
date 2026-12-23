@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PlanTier;
 use App\Models\Plan;
 use App\Models\Promotion;
 use App\Models\Service;
@@ -102,6 +103,24 @@ class AdminPanelTest extends TestCase
 
         $saved = $service->plans()->where('duration_months', 6)->sole();
         $this->put(route('admin.plans.update', $saved), [...$plan, 'price_usd' => '9'])->assertSessionHasNoErrors();
+    }
+
+    public function test_plan_type_is_optional_and_tells_apart_plans_with_the_same_name(): void
+    {
+        $service = Service::where('slug', 'prime-video')->firstOrFail();
+        $plan = ['name' => 'Perfil', 'duration_months' => 6, 'price_usd' => '10', 'is_available' => '1'];
+
+        foreach (['', 'standard', 'premium'] as $tier) {
+            $this->post(route('admin.plans.store', $service), [...$plan, 'tier' => $tier])->assertSessionHasNoErrors();
+        }
+        $this->post(route('admin.plans.store', $service), [...$plan, 'tier' => 'premium'])->assertSessionHasErrors('duration_months');
+        $this->post(route('admin.plans.store', $service), [...$plan, 'tier' => 'oro'])->assertSessionHasErrors('tier');
+
+        $saved = $service->plans()->where('name', 'Perfil')->orderBy('id')->get();
+        $this->assertSame([null, PlanTier::Standard, PlanTier::Premium], $saved->pluck('tier')->all());
+
+        $this->put(route('admin.plans.update', $saved[2]), [...$plan, 'tier' => '', 'duration_months' => 3])->assertSessionHasNoErrors();
+        $this->assertNull($saved[2]->fresh()->tier);
     }
 
     public function test_bundled_service_logo_uses_a_relative_path_so_it_works_on_any_domain(): void

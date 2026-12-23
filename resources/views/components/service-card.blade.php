@@ -1,82 +1,89 @@
-{{-- Tarjeta de un servicio en el catálogo: logo, precio "desde" (o un precio por plan si hay varios) y descuento --}}
+{{-- Tarjeta de un servicio en el catálogo: logo, descripción y tabla con todos sus precios --}}
 @props(['service', 'currency'])
 
 @php
-    $price = $service->cheapestPrice($currency);
+    $maxRows = 3;
+    // Línea divisoria sobria: se desvanece antes de llegar a los lados.
+    $divider = 'relative before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-[linear-gradient(to_right,transparent,rgb(255_255_255/0.2)_15%,rgb(255_255_255/0.2)_85%,transparent)]';
     $discount = $service->bestDiscount($currency);
     $inStock = $service->inStock();
-    $tiers = $service->planTiers();
+    $plans = $service->priceRows();
+    $rows = $plans->take($maxRows);
+    $severalNames = $rows->whereNull('tier')->pluck('name')->unique()->count() > 1;
+    // Con pocos precios, el espacio lo llenan sus características: todas las tarjetas miden igual.
+    $highlights = collect($service->features)->filter()->take($maxRows - $rows->count());
 @endphp
 
 <article
    data-service data-category="{{ $service->category?->slug }}"
    data-name="{{ Str::lower(Str::ascii($service->name.' '.$service->tagline)) }}"
-   {{ $attributes->class(['group relative flex flex-col overflow-hidden rounded-2xl bg-shop-card p-5 ring-1 ring-white/10 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-cyan-500/10 hover:ring-cyan-500/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0', 'ring-rose-500/30!' => ! $inStock]) }}>
+   {{ $attributes->class(['group relative isolate flex flex-col rounded-3xl bg-shop-card p-5 pb-3 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/40 motion-reduce:transition-none motion-reduce:hover:translate-y-0']) }}>
+    {{-- El color de la plataforma se difumina desde la esquina --}}
+    <span class="pointer-events-none absolute inset-0 -z-10 rounded-3xl opacity-50 transition duration-300 group-hover:opacity-75 motion-reduce:transition-none" aria-hidden="true"
+          style="background: radial-gradient(130% 90% at 0 0, {{ $inStock ? $service->color : '#475569' }}, transparent 70%)"></span>
+
+    {{-- Etiqueta montada en el borde: no le quita espacio al nombre --}}
     @if (! $inStock)
-        {{-- Cinta diagonal: que se note de lejos que no hay cupos --}}
-        <span class="absolute top-8 -right-12 z-10 w-48 rotate-45 bg-rose-500 py-1.5 text-center text-xs font-extrabold tracking-[0.2em] text-white uppercase shadow-lg shadow-rose-950/50">Agotado</span>
+        <span class="absolute -top-2.5 right-5 z-10 rounded-full bg-rose-500 px-2.5 py-0.5 text-xs font-extrabold tracking-wider text-white uppercase">Agotado</span>
     @elseif ($discount > 0)
-        <span class="absolute top-4 right-4 rounded-full bg-pink-400 px-2.5 py-1 text-xs font-bold text-pink-950">-{{ $discount }}%</span>
+        <span class="absolute -top-2.5 right-5 z-10 rounded-full bg-pink-400 px-2.5 py-0.5 text-xs font-bold text-pink-950">-{{ $discount }}%</span>
     @elseif ($service->is_featured)
-        <span class="absolute top-4 right-4 rounded-full bg-cyan-500/10 px-2.5 py-1 text-xs font-semibold text-cyan-400">Popular</span>
+        <span class="absolute -top-2.5 right-5 z-10 rounded-full bg-cyan-900 px-2.5 py-0.5 text-xs font-semibold text-cyan-200 ring-1 ring-cyan-500/40">Popular</span>
     @endif
 
-    <x-service-logo :service="$service" class="size-14 text-2xl {{ $inStock ? '' : 'opacity-40 grayscale' }}" />
-
-    <h3 class="mt-4 font-display text-lg font-bold text-white">
-        {{-- El enlace cubre toda la tarjeta; los planes quedan por encima con el suyo --}}
-        <a href="{{ route('store.service', $service) }}" class="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-cyan-400">{{ $service->name }}</a>
-    </h3>
-    <p class="mt-1 line-clamp-2 min-h-10 text-sm text-slate-400">{{ $service->tagline }}</p>
-
-    @if ($inStock && $tiers->count() > 1)
-        <ul class="mt-5 flex flex-col gap-2 border-t border-dashed border-white/10 pt-4">
-            @foreach ($tiers as $plan)
-                @php
-                    $tierPrice = $plan->price($currency);
-                    $tierAmount = $tierPrice->startingFrom(false);
-                @endphp
-                <li>
-                    @if ($plan->purchasable())
-                        <a href="{{ route('store.service', ['service' => $service, 'plan' => $plan->id]) }}"
-                           class="relative z-10 flex items-center justify-between gap-3 rounded-xl bg-white/5 px-3 py-2.5 ring-1 ring-white/10 transition hover:bg-cyan-500/10 hover:ring-cyan-500/60">
-                            <span class="min-w-0 text-sm font-semibold text-white">{{ $plan->name }}</span>
-                            <span class="shrink-0 text-right">
-                                @if ($tierPrice->hasDiscount())
-                                    <span class="block text-xs text-slate-500 line-through">{{ $tierPrice->formattedOriginal() }}</span>
-                                @endif
-                                <span class="font-display font-bold text-cyan-400">{{ $tierAmount['amount'] }}<span class="text-xs font-medium text-slate-500">{{ $tierAmount['period'] }}</span></span>
-                            </span>
-                        </a>
-                    @else
-                        <div class="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 ring-1 ring-white/10">
-                            <span class="min-w-0 text-sm font-semibold text-slate-500">{{ $plan->name }}</span>
-                            <span class="shrink-0 rounded-full bg-rose-500/15 px-2.5 py-1 text-xs font-bold text-rose-400">Agotado</span>
-                        </div>
-                    @endif
-                </li>
-            @endforeach
-        </ul>
-    @else
-    <div class="mt-5 flex items-end justify-between gap-3 border-t border-dashed border-white/10 pt-4">
-        @if ($price)
-            <div>
-                <p class="text-xs text-slate-500">Desde</p>
-                <p @class(['font-display text-xl font-bold', 'text-cyan-400' => $inStock, 'text-slate-500 line-through decoration-rose-500/70' => ! $inStock])>
-                    @php($startingFrom = $price->startingFrom($service->sellsMonthly()))
-                    {{ $startingFrom['amount'] }}<span class="text-sm font-medium text-slate-500">{{ $startingFrom['period'] }}</span>
-                </p>
-            </div>
-        @else
-            <p class="text-sm font-medium text-slate-500">Sin cupos por ahora</p>
-        @endif
-        @if (! $inStock)
-            <span class="shrink-0 rounded-full bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-400">Sin cupos</span>
-        @else
-        <span class="grid size-9 shrink-0 place-items-center rounded-full bg-cyan-500/10 text-cyan-400 transition group-hover:bg-cyan-600 group-hover:text-white" aria-hidden="true">
-            <svg class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 10a.75.75 0 0 1 .75-.75h10.638L10.23 5.29a.75.75 0 1 1 1.04-1.08l5.5 5.25a.75.75 0 0 1 0 1.08l-5.5 5.25a.75.75 0 1 1-1.04-1.08l4.158-3.96H3.75A.75.75 0 0 1 3 10Z" clip-rule="evenodd"/></svg>
-        </span>
-        @endif
+    <div class="mb-4 flex items-center gap-3">
+        <x-service-logo :service="$service" class="size-14 shrink-0 text-2xl {{ $inStock ? '' : 'opacity-40 grayscale' }}" />
+        <div class="min-w-0">
+            {{-- El enlace cubre toda la tarjeta; cada precio queda por encima con el suyo --}}
+            <h3 class="font-display text-lg leading-snug font-bold text-white">
+                <a href="{{ route('store.service', $service) }}" class="after:absolute after:inset-0 after:rounded-3xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-cyan-400">{{ $service->name }}</a>
+            </h3>
+            <p class="line-clamp-2 text-sm leading-snug text-slate-300">{{ $service->tagline }}</p>
+        </div>
     </div>
+
+    {{-- Un solo listado: características y precios comparten renglón y línea divisoria --}}
+    <ul class="mt-auto">
+        @foreach ($highlights as $feature)
+            <li @class([$divider, 'pointer-events-none flex h-11 items-center gap-2 text-sm text-slate-300', 'opacity-50' => ! $inStock])>
+                <svg class="size-4 shrink-0 text-cyan-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg>
+                <span class="truncate">{{ $feature }}</span>
+            </li>
+        @endforeach
+        @if ($rows->isEmpty())
+            <li class="{{ $divider }} flex h-11 items-center text-sm text-slate-400">Sin cupos por ahora</li>
+        @endif
+        @foreach ($rows as $plan)
+            @php
+                $price = $plan->price($currency);
+                $savings = $service->savingsPercent($plan, $currency);
+                $isPremium = $plan->tier === \App\Enums\PlanTier::Premium;
+                $purchasable = $plan->purchasable();
+            @endphp
+            <li @class([$divider, 'pointer-events-none' => ! $purchasable])>
+                <{{ $purchasable ? 'a' : 'div' }} @if ($purchasable) href="{{ route('store.service', ['service' => $service, 'plan' => $plan->id]) }}" @endif
+                    class="group/row relative z-10 flex h-11 items-center gap-2 focus-visible:outline-2 focus-visible:outline-cyan-400">
+                    <span @class(['truncate text-sm font-medium transition', 'text-slate-500' => ! $purchasable, 'group-hover/row:translate-x-1' => $purchasable, 'text-amber-300' => $purchasable && $isPremium, 'text-slate-200' => $purchasable && ! $isPremium])>
+                        {{ $plan->tier?->label() ?? $plan->durationLabel() }}@if ($severalNames) · {{ $plan->name }}@endif
+                    </span>
+                    @if ($inStock && ! $purchasable)
+                        <span class="ml-auto shrink-0 text-xs font-bold text-rose-400">Agotado</span>
+                    @else
+                        @if ($purchasable && $price->hasDiscount())
+                            <s class="ml-auto shrink-0 text-xs text-slate-500">{{ $price->formattedOriginal() }}</s>
+                        @elseif ($purchasable && $savings > 0)
+                            <span class="shrink-0 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">Ahorra {{ $savings }}%</span>
+                        @endif
+                        <span @class(['shrink-0 font-display font-bold', 'ml-auto' => ! ($purchasable && $price->hasDiscount()), 'text-slate-500 line-through' => ! $purchasable, 'text-amber-300' => $purchasable && $isPremium, 'text-cyan-400' => $purchasable && ! $isPremium])>
+                            {{ $price->formatted() }}@if ($plan->tier && ! $price->isFree())<span class="text-xs font-medium text-slate-400">/{{ $price->periodLabel() }}</span>@endif
+                        </span>
+                    @endif
+                </{{ $purchasable ? 'a' : 'div' }}>
+            </li>
+        @endforeach
+    </ul>
+
+    @if ($plans->count() > $maxRows)
+        <p class="{{ $divider }} pointer-events-none pt-2.5 text-center text-xs text-slate-400">+{{ $plans->count() - $maxRows }} {{ $plans->count() - $maxRows === 1 ? 'plan' : 'planes' }} más</p>
     @endif
 </article>

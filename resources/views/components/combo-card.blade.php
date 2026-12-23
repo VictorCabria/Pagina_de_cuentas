@@ -59,7 +59,7 @@
                     <x-service-logo :service="$plan->service" class="size-8 rounded-lg text-xs" />
                     <span class="min-w-0 flex-1">
                         <span class="block font-semibold text-white">{{ $plan->service->name }}</span>
-                        <span class="block truncate text-xs text-slate-400">{{ $plan->name }} · {{ $plan->durationLabel() }}</span>
+                        <span class="block truncate text-xs text-slate-400">{{ $plan->fullName() }} · {{ $plan->durationLabel() }}</span>
                     </span>
                     <svg class="size-5 shrink-0 text-emerald-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.857-9.809a.75.75 0 0 0-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 1 0-1.06 1.061l2.5 2.5a.75.75 0 0 0 1.137-.089l4-5.5Z" clip-rule="evenodd"/></svg>
                 </li>

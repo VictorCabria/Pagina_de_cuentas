@@ -37,7 +37,7 @@
                                 <label class="flex cursor-pointer items-center gap-2 text-sm">
                                     <input type="checkbox" name="plans[]" value="{{ $plan->id }}" @checked(in_array($plan->id, $selected))
                                            class="rounded border-ink-600 bg-ink-950 text-accent focus:ring-accent/30">
-                                    {{ $plan->name }} · {{ $plan->durationLabel() }}
+                                    {{ $plan->fullName() }} · {{ $plan->durationLabel() }}
                                 </label>
                             @endforeach
                         </div>

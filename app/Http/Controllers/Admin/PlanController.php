@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\PlanTier;
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
 use App\Models\Service;
@@ -59,7 +60,7 @@ class PlanController extends Controller
     }
 
     /**
-     * Un servicio no puede tener dos planes con el mismo nombre y duración
+     * Un servicio no puede tener dos planes con el mismo nombre, tipo y duración
      * (evita duplicados por doble clic en "Guardar").
      *
      * @return array<string, mixed>
@@ -68,11 +69,13 @@ class PlanController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
+            'tier' => ['nullable', Rule::enum(PlanTier::class)],
             'duration_months' => [
                 'required', 'integer', 'min:1', 'max:60',
                 Rule::unique('plans')
                     ->where('service_id', $service->id)
                     ->where('name', (string) $request->input('name'))
+                    ->where('tier', $request->input('tier'))
                     ->ignore($plan),
             ],
             'price_usd' => ['required', 'numeric', 'min:0', 'max:99999'],
@@ -84,6 +87,7 @@ class PlanController extends Controller
 
         $data['is_available'] = $request->boolean('is_available');
         $data['sort_order'] ??= 0;
+        $data['tier'] ??= null;
 
         return $data;
     }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PlanTier;
 use App\Models\Plan;
 use App\Models\Promotion;
 use App\Models\Service;
@@ -41,7 +42,7 @@ class StoreTest extends TestCase
         // Autodesk solo tiene licencia de 12 meses: 14.99 USD × 4000 ≈ $60.000 al año, no $5.000 al mes.
         $this->get(route('home'))
             ->assertOk()
-            ->assertSeeInOrder(['AutoCAD, Revit, 3ds Max y más', '$60.000', '/año'], false)
+            ->assertSeeInOrder(['AutoCAD, Revit, 3ds Max y más', '1 año', '$60.000'], false)
             ->assertDontSee('$5.000');
     }
 
@@ -72,11 +73,11 @@ class StoreTest extends TestCase
             ->assertSee('Agregar al carrito');
     }
 
-    public function test_card_lists_each_plan_when_a_service_has_several(): void
+    public function test_card_lists_each_plan_type_from_lowest_to_highest(): void
     {
         $disney = $this->disneyWithStandardAndPremium();
-        $premium = $disney->plans()->where('name', 'Premium')->where('duration_months', 1)->sole();
-        $yearly = $disney->plans()->where('name', 'Premium')->where('duration_months', 12)->sole();
+        $premium = $disney->plans()->where('tier', 'premium')->where('duration_months', 1)->sole();
+        $yearly = $disney->plans()->where('tier', 'premium')->where('duration_months', 12)->sole();
 
         $this->get(route('home'))
             ->assertSeeInOrder(['Disney, Pixar, Marvel y Star Wars', 'Estándar', '$9.900', 'Premium', '$14.900'])
@@ -84,10 +85,18 @@ class StoreTest extends TestCase
             ->assertDontSee(route('store.service', ['service' => $disney, 'plan' => $yearly->id]));
     }
 
+    public function test_card_of_plans_without_type_lists_durations_with_their_savings(): void
+    {
+        // 43.900 / 3 = 14.600 al mes (8% menos que 15.900); 159.900 / 12 = 13.300 (16% menos).
+        $this->get(route('home'))->assertSeeInOrder([
+            'Series y películas en 4K', '1 mes', '$15.900', '3 meses', 'Ahorra 8%', '$43.900', '1 año', 'Ahorra 16%', '$159.900',
+        ]);
+    }
+
     public function test_card_marks_only_the_sold_out_plan(): void
     {
         $disney = $this->disneyWithStandardAndPremium();
-        $disney->plans()->where('name', 'Premium')->update(['is_available' => false]);
+        $disney->plans()->where('tier', 'premium')->update(['is_available' => false]);
 
         $this->get(route('home'))
             ->assertSeeInOrder(['Disney, Pixar, Marvel y Star Wars', 'Estándar', '$9.900', 'Premium', 'Agotado'])
@@ -97,14 +106,36 @@ class StoreTest extends TestCase
     public function test_service_page_preselects_the_plan_chosen_in_the_card(): void
     {
         $disney = $this->disneyWithStandardAndPremium();
-        $premium = $disney->plans()->where('name', 'Premium')->where('duration_months', 1)->sole();
+        $premium = $disney->plans()->where('tier', 'premium')->where('duration_months', 1)->sole();
         $url = route('store.service', ['service' => $disney, 'plan' => $premium->id]);
 
         $this->get($url)->assertViewHas('selectedPlan', fn (Plan $plan) => $plan->is($premium));
 
         // Si se agotó entre tanto, queda elegido uno que sí se pueda comprar.
-        $premium->update(['is_available' => false]);
-        $this->get($url)->assertViewHas('selectedPlan', fn (Plan $plan) => $plan->name === 'Estándar');
+        $disney->plans()->where('tier', 'premium')->update(['is_available' => false]);
+        $this->get($url)->assertViewHas('selectedPlan', fn (Plan $plan) => $plan->tier === PlanTier::Standard);
+    }
+
+    public function test_service_page_groups_durations_by_plan_type_from_lowest_to_highest(): void
+    {
+        $disney = $this->disneyWithStandardAndPremium();
+        $disney->plans()->create(['name' => 'Perfil', 'tier' => 'basic', 'duration_months' => 1, 'price_usd' => 1.99, 'price_cop' => 6900, 'sort_order' => 9]);
+        $disney->plans()->create(['name' => 'Cuenta completa', 'duration_months' => 3, 'price_usd' => 9, 'price_cop' => 33300, 'sort_order' => 0]);
+
+        $this->get(route('store.service', $disney))
+            ->assertSeeInOrder(['Básico', 'Estándar', 'Premium', 'Otros', '$6.900', '$9.900', '$14.900', '$149.900', 'Cuenta completa', '$33.300', 'Total a pagar', '$6.900'])
+            ->assertViewHas('selectedPlan', fn (Plan $plan) => $plan->tier === PlanTier::Basic);
+    }
+
+    public function test_sold_out_plan_type_cannot_be_chosen_in_the_service_page(): void
+    {
+        $disney = $this->disneyWithStandardAndPremium();
+        $disney->plans()->where('tier', 'premium')->update(['is_available' => false]);
+
+        $html = $this->get(route('store.service', $disney))->getContent();
+
+        $this->assertMatchesRegularExpression('/data-tier-tab="premium"[^>]*\sdisabled[\s>]/', $html);
+        $this->assertDoesNotMatchRegularExpression('/data-tier-tab="standard"[^>]*\sdisabled[\s>]/', $html);
     }
 
     private function disneyWithStandardAndPremium(): Service
@@ -112,9 +143,9 @@ class StoreTest extends TestCase
         $disney = Service::where('slug', 'disney')->sole();
         $disney->plans()->delete();
         $disney->plans()->createMany([
-            ['name' => 'Estándar', 'duration_months' => 1, 'price_usd' => 2.99, 'price_cop' => 9900, 'sort_order' => 0],
-            ['name' => 'Premium', 'duration_months' => 1, 'price_usd' => 3.99, 'price_cop' => 14900, 'sort_order' => 1],
-            ['name' => 'Premium', 'duration_months' => 12, 'price_usd' => 39.99, 'price_cop' => 149900, 'sort_order' => 2],
+            ['name' => 'Perfil', 'tier' => 'standard', 'duration_months' => 1, 'price_usd' => 2.99, 'price_cop' => 9900, 'sort_order' => 5],
+            ['name' => 'Perfil', 'tier' => 'premium', 'duration_months' => 1, 'price_usd' => 3.99, 'price_cop' => 14900, 'sort_order' => 1],
+            ['name' => 'Perfil', 'tier' => 'premium', 'duration_months' => 12, 'price_usd' => 39.99, 'price_cop' => 149900, 'sort_order' => 2],
         ]);
 
         return $disney;
@@ -124,7 +155,7 @@ class StoreTest extends TestCase
     {
         Service::where('slug', 'netflix')->update(['is_available' => false]);
 
-        $this->get(route('home'))->assertSee('Sin cupos');
+        $this->get(route('home'))->assertDontSee('/servicio/netflix?plan=', false);
         $this->get(route('store.service', 'netflix'))
             ->assertSee('Este servicio no tiene cupos en este momento')
             ->assertDontSee('Agregar al carrito');

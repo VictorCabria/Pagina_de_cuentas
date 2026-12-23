@@ -178,6 +178,22 @@ if (picker) {
         if (selected && total) total.textContent = selected.dataset.total;
     };
     picker.addEventListener('change', update);
+
+    // Tipo de plan (Básico, Estándar, Premium): muestra sus duraciones y conserva la elegida si también la tiene
+    const tabs = picker.querySelectorAll('[data-tier-tab]');
+    tabs.forEach((tab) => tab.addEventListener('click', () => {
+        const months = picker.querySelector('input[name="plan_id"]:checked')?.dataset.months;
+        tabs.forEach((other) => other.setAttribute('aria-pressed', String(other === tab)));
+        picker.querySelectorAll('[data-tier-panel]').forEach((panel) => {
+            panel.hidden = panel.dataset.tierPanel !== tab.dataset.tierTab;
+            if (panel.hidden) return;
+            const options = [...panel.querySelectorAll('input[name="plan_id"]:enabled')];
+            const next = options.find((option) => option.dataset.months === months) ?? options[0];
+            if (next) next.checked = true;
+        });
+        update();
+    }));
+
     update();
 }
 

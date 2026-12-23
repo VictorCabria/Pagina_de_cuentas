@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Currency;
+use App\Enums\PlanTier;
 use App\Support\Price;
 use App\Support\Pricing;
 use App\Support\Sellable;
@@ -10,17 +11,19 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Str;
 
 /**
  * Opción de compra de un servicio (perfil 1 mes, cuenta completa 12 meses...).
  * price_cop vacío = se calcula con la tasa USD→COP de los ajustes.
  */
-#[Fillable(['service_id', 'name', 'duration_months', 'price_usd', 'price_cop', 'is_available', 'sort_order'])]
+#[Fillable(['service_id', 'name', 'tier', 'duration_months', 'price_usd', 'price_cop', 'is_available', 'sort_order'])]
 class Plan extends Model implements Sellable
 {
     protected function casts(): array
     {
         return [
+            'tier' => PlanTier::class,
             'price_usd' => 'decimal:2',
             'price_cop' => 'integer',
             'duration_months' => 'integer',
@@ -49,6 +52,19 @@ class Plan extends Model implements Sellable
         return $this->is_available && $this->service->is_available && $this->service->is_active;
     }
 
+    /** Nombre con su tipo ("Premium · Perfil individual"), sin repetirlo si el nombre ya lo dice. */
+    public function fullName(): string
+    {
+        return $this->tier === null || $this->nameIncludesTier()
+            ? $this->name
+            : "{$this->tier->label()} · {$this->name}";
+    }
+
+    private function nameIncludesTier(): bool
+    {
+        return str_contains(Str::lower(Str::ascii($this->name)), Str::lower(Str::ascii($this->tier->label())));
+    }
+
     public function durationLabel(): string
     {
         return match (true) {
@@ -71,12 +87,12 @@ class Plan extends Model implements Sellable
 
     public function cartSubtitle(): string
     {
-        return "{$this->name} · {$this->durationLabel()}";
+        return "{$this->fullName()} · {$this->durationLabel()}";
     }
 
     public function cartLabel(): string
     {
-        return "{$this->service->name} ({$this->durationLabel()})";
+        return trim("{$this->service->name} {$this->tier?->label()}")." ({$this->durationLabel()})";
     }
 
     public function storeUrl(): string

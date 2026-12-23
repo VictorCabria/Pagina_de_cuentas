@@ -88,7 +88,12 @@
                             @foreach ($service->plans as $plan)
                                 <tr>
                                     <td class="px-4 py-3">
-                                        <p class="font-medium text-mist-100">{{ $plan->name }}</p>
+                                        <p class="flex flex-wrap items-center gap-2 font-medium text-mist-100">
+                                            {{ $plan->name }}
+                                            @if ($plan->tier)
+                                                <x-badge color="blue">{{ $plan->tier->label() }}</x-badge>
+                                            @endif
+                                        </p>
                                         <p class="text-xs">{{ $plan->durationLabel() }}</p>
                                     </td>
                                     @foreach ([\App\Enums\Currency::USD, \App\Enums\Currency::COP] as $cur)

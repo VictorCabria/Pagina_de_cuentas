@@ -141,11 +141,12 @@ class Subscription extends Model
         $currency = $this->order?->currency ?? Currency::from(Setting::get('default_currency'));
         $plans = $this->service->plans;
 
-        $orderedPlanName = $this->order?->items
+        $orderedPlan = $this->order?->items
             ->first(fn (OrderItem $item) => $item->plan?->service_id === $this->service_id)
-            ?->plan->name;
-        if ($orderedPlanName !== null && $plans->contains('name', $orderedPlanName)) {
-            $plans = $plans->where('name', $orderedPlanName);
+            ?->plan;
+        if ($orderedPlan !== null) {
+            $sameKind = $plans->filter(fn (Plan $plan) => $plan->name === $orderedPlan->name && $plan->tier === $orderedPlan->tier);
+            $plans = $sameKind->isNotEmpty() ? $sameKind : $plans;
         }
 
         if ($plans->isNotEmpty()) {

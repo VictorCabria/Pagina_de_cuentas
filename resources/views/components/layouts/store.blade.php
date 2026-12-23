@@ -27,7 +27,7 @@
 <body class="min-h-screen bg-shop-bg font-sans text-slate-300 antialiased">
     {{-- Franja superior con la tasa del día --}}
     <div class="bg-shop-deep text-xs text-cyan-100/90">
-        <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6">
+        <div class="mx-auto flex max-w-shop items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-8">
             <p>
                 <span class="mr-1.5 inline-block size-1.5 rounded-full bg-pink-400 align-middle"></span>
                 Dólar hoy: <strong class="font-semibold text-white">1 USD = {{ \App\Enums\Currency::COP->format($rate) }} COP</strong>
@@ -49,7 +49,7 @@
     </div>
 
     <header class="sticky top-0 z-40 border-b border-white/10 bg-shop-bg/85 backdrop-blur-md">
-        <div class="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
+        <div class="mx-auto flex max-w-shop items-center gap-4 px-4 py-3 sm:px-6 lg:px-8">
             <a href="{{ route('home') }}" class="flex shrink-0 items-center gap-2.5">
                 <x-brand-mark class="size-10 sm:hidden" />
                 <x-brand-logo class="hidden h-10 sm:block" />
@@ -91,7 +91,7 @@
 
     {{-- Avisos del carrito --}}
     @if (session('cart_added') || session('cart_error'))
-        <div class="mx-auto max-w-7xl px-4 pt-4 sm:px-6" role="status">
+        <div class="mx-auto max-w-shop px-4 pt-4 sm:px-6 lg:px-8" role="status">
             @if (session('cart_added'))
                 <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cyan-400/10 px-5 py-3 text-sm text-cyan-100 ring-1 ring-cyan-400/40">
                     <p>✅ {{ session('cart_added') }}</p>
@@ -108,7 +108,7 @@
     </main>
 
     <footer class="mt-24 border-t border-white/10 bg-shop-deep text-cyan-100/70">
-        <div class="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-3">
+        <div class="mx-auto grid max-w-shop gap-10 px-4 py-14 sm:px-6 lg:px-8 md:grid-cols-3">
             <div>
                 <x-brand-logo class="h-12" />
                 <p class="mt-3 max-w-xs text-sm">Plataformas de streaming, música, IA y productividad a precios accesibles, con garantía durante todo el periodo.</p>

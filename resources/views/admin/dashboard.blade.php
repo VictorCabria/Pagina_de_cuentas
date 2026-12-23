@@ -82,7 +82,7 @@
                     @foreach ($unavailablePlans as $plan)
                         <li class="flex items-center justify-between gap-3">
                             <a href="{{ route('admin.services.edit', $plan->service) }}" class="hover:text-accent">
-                                <span class="text-mist-100">{{ $plan->service->name }}</span> · {{ $plan->name }}
+                                <span class="text-mist-100">{{ $plan->service->name }}</span> · {{ $plan->fullName() }}
                             </a>
                             <x-stock-toggle :action="route('admin.plans.toggle', $plan)" :available="false" />
                         </li>

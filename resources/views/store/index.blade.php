@@ -1,6 +1,6 @@
 <x-layouts.store :currency="$currency">
     {{-- Hero --}}
-    <section class="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+    <section class="mx-auto max-w-shop px-4 pt-6 sm:px-6 lg:px-8">
         <div class="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-950 via-indigo-900 to-cyan-800 px-6 py-12 text-white sm:px-12 lg:py-16">
             <div class="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-pink-300/20 blur-3xl" aria-hidden="true"></div>
             <div class="pointer-events-none absolute -bottom-32 left-1/3 size-96 rounded-full bg-cyan-400/20 blur-3xl" aria-hidden="true"></div>
@@ -48,7 +48,7 @@
 
     {{-- Combos --}}
     @if ($combos->isNotEmpty())
-        <section id="combos" class="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
+        <section id="combos" class="mx-auto max-w-shop px-4 pt-16 sm:px-6 lg:px-8">
             <div class="flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <p class="text-sm font-semibold text-cyan-400">Planes combo</p>
@@ -66,7 +66,7 @@
 
     {{-- Licencias --}}
     @if ($licenses->isNotEmpty())
-        <section id="licencias" class="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
+        <section id="licencias" class="mx-auto max-w-shop px-4 pt-16 sm:px-6 lg:px-8">
             <div class="flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <p class="text-sm font-semibold text-cyan-400">🔑 Licencias</p>
@@ -74,7 +74,7 @@
                 </div>
                 <p class="max-w-sm text-sm text-slate-400">Autodesk, Microsoft 365, Adobe Creative Cloud y más, activados en tu propia cuenta.</p>
             </div>
-            <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div class="mt-8 grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 @foreach ($licenses as $license)
                     <x-service-card :service="$license" :currency="$currency" />
                 @endforeach
@@ -83,7 +83,7 @@
     @endif
 
     {{-- Catálogo --}}
-    <section id="catalogo" class="mx-auto max-w-7xl px-4 pt-16 sm:px-6" data-catalog>
+    <section id="catalogo" class="mx-auto max-w-shop px-4 pt-16 sm:px-6 lg:px-8" data-catalog>
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
                 <p class="text-sm font-semibold text-cyan-400">Catálogo</p>
@@ -101,7 +101,7 @@
             @endforeach
         </div>
 
-        <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div class="mt-6 grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             @foreach ($services as $service)
                 <x-service-card :service="$service" :currency="$currency" />
             @endforeach
@@ -113,7 +113,7 @@
     </section>
 
     {{-- Beneficios --}}
-    <section class="mx-auto max-w-7xl px-4 pt-20 sm:px-6">
+    <section class="mx-auto max-w-shop px-4 pt-20 sm:px-6 lg:px-8">
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             @foreach ([
                 ['Entrega en máximo 1 hora', 'La entrega es manual: recibes tus cuentas por WhatsApp en máximo 1 hora después de confirmar el pago.', 'M13 2 3 14h9l-1 8 10-12h-9l1-8Z'],
@@ -133,7 +133,7 @@
     </section>
 
     {{-- Cómo funciona --}}
-    <section id="como-funciona" class="mx-auto max-w-7xl px-4 pt-20 sm:px-6">
+    <section id="como-funciona" class="mx-auto max-w-shop px-4 pt-20 sm:px-6 lg:px-8">
         <div class="text-center">
             <p class="text-sm font-semibold text-cyan-400">Cómo funciona</p>
             <h2 class="mt-1 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">Listo en tres pasos</h2>
