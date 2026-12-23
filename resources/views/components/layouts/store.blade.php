@@ -3,6 +3,7 @@
 @php
     $storeName = \App\Models\Setting::get('store_name');
     $whatsapp = \App\Models\Setting::get('whatsapp');
+    $instagram = \App\Models\Setting::get('instagram');
     $whatsappDisplay = \App\Support\Phone::format($whatsapp);
     $businessHours = \App\Support\BusinessHours::fromSettings();
     $isOpen = $businessHours->isOpen();
@@ -43,6 +44,11 @@
                 </p>
                 @if ($whatsapp)
                     <a href="https://wa.me/{{ $whatsapp }}" target="_blank" rel="noopener" class="hidden font-medium hover:text-white md:block">· Soporte por WhatsApp</a>
+                @endif
+                @if ($instagram)
+                    <a href="https://www.instagram.com/{{ $instagram }}/" target="_blank" rel="noopener" class="hidden items-center gap-1.5 font-medium hover:text-white md:flex">
+                        <x-icon name="Instagram" class="size-4 text-pink-400" />{{ '@'.$instagram }}
+                    </a>
                 @endif
             </div>
         </div>
@@ -124,14 +130,23 @@
             </div>
             <div class="text-sm">
                 <p class="font-semibold text-white">¿Necesitas ayuda?</p>
-                @if ($whatsapp)
-                    <a href="https://wa.me/{{ $whatsapp }}" target="_blank" rel="noopener"
-                       class="mt-3 inline-flex items-center gap-2 rounded-full bg-cyan-400 px-5 py-2.5 font-semibold text-cyan-950 transition hover:bg-cyan-300">
-                        Escríbenos por WhatsApp
-                    </a>
-                @else
-                    <p class="mt-3">Muy pronto tendremos atención por WhatsApp.</p>
-                @endif
+                <div class="mt-3 flex flex-wrap items-center gap-3">
+                    @if ($whatsapp)
+                        <a href="https://wa.me/{{ $whatsapp }}" target="_blank" rel="noopener"
+                           class="inline-flex items-center gap-2 rounded-full bg-cyan-400 px-5 py-2.5 font-semibold text-cyan-950 transition hover:bg-cyan-300">
+                            Escríbenos por WhatsApp
+                        </a>
+                    @else
+                        <p>Muy pronto tendremos atención por WhatsApp.</p>
+                    @endif
+                    @if ($instagram)
+                        <a href="https://www.instagram.com/{{ $instagram }}/" target="_blank" rel="noopener"
+                           class="inline-flex items-center gap-2 rounded-full bg-linear-to-r from-purple-600 to-pink-600 px-5 py-2.5 font-semibold text-white transition hover:brightness-110">
+                            <x-icon name="Instagram" class="size-5" />
+                            Síguenos en Instagram
+                        </a>
+                    @endif
+                </div>
                 <p class="mt-4">🕗 Horario de atención: <span class="font-semibold text-white">{{ $businessHours->label() }}</span>, todos los días.</p>
             </div>
         </div>

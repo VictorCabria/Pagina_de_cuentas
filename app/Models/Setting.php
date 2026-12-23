@@ -24,6 +24,8 @@ class Setting extends Model
         'rate_updated_at' => '',
         'default_currency' => 'COP',
         'whatsapp' => '',
+        // Usuario de Instagram, sin @.
+        'instagram' => 'viconventas',
         'business_open' => '08:00',
         'business_close' => '23:00',
         'alert_days' => '3',

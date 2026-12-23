@@ -178,6 +178,13 @@ class StoreTest extends TestCase
         $this->get(route('home'))->assertSee('Cerrado')->assertDontSee('Abierto');
     }
 
+    public function test_store_links_to_instagram(): void
+    {
+        $this->get(route('home'))
+            ->assertSee('href="https://www.instagram.com/viconventas/"', false)
+            ->assertSee('Síguenos en Instagram');
+    }
+
     public function test_no_support_button_without_whatsapp(): void
     {
         Setting::put(['whatsapp' => '']);
