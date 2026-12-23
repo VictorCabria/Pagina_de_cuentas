@@ -6,6 +6,7 @@ use App\Enums\Currency;
 use App\Models\Category;
 use App\Models\Combo;
 use App\Models\Service;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class StoreController extends Controller
@@ -26,13 +27,17 @@ class StoreController extends Controller
         ]);
     }
 
-    public function show(Service $service): View
+    public function show(Request $request, Service $service): View
     {
         abort_unless($service->is_active, 404);
 
         $service->load(['plans', 'category']);
 
+        $purchasablePlans = $service->plans->filter->purchasable();
+
         return view('store.show', [
+            // Plan elegido en la tarjeta de la tienda (?plan=); si no se puede comprar, el primero disponible.
+            'selectedPlan' => $purchasablePlans->firstWhere('id', $request->integer('plan')) ?? $purchasablePlans->first(),
             'currency' => Currency::current(),
             'service' => $service,
             'related' => Service::active()->ordered()->with(['plans', 'category'])

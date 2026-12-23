@@ -55,10 +55,6 @@
                     </div>
                 @endunless
 
-                @php
-                    $firstAvailable = $service->is_available ? $service->plans->firstWhere('is_available', true) : null;
-                @endphp
-
                 <form method="POST" action="{{ route('cart.store') }}">
                 @csrf
                 <div class="mt-6 space-y-3">
@@ -74,7 +70,7 @@
                         ])>
                             <input type="radio" name="plan_id" value="{{ $plan->id }}" class="size-4 accent-cyan-600"
                                    data-total="{{ $price->formatted() }}"
-                                   @checked($firstAvailable?->is($plan)) @disabled(! $purchasable)>
+                                   @checked($selectedPlan?->is($plan)) @disabled(! $purchasable)>
                             <span class="min-w-0 flex-1">
                                 <span class="block font-semibold text-white">{{ $plan->durationLabel() }}</span>
                                 <span class="block text-sm text-slate-400">{{ $plan->name }}
@@ -101,10 +97,10 @@
                 </div>
 
                 <div class="mt-6 rounded-2xl bg-white/5 p-5">
-                    @if ($firstAvailable)
+                    @if ($selectedPlan)
                         <div class="flex items-baseline justify-between">
                             <span class="text-sm">Total a pagar</span>
-                            <span class="font-display text-2xl font-bold text-white" data-total>{{ $firstAvailable->price($currency)->formatted() }}</span>
+                            <span class="font-display text-2xl font-bold text-white" data-total>{{ $selectedPlan->price($currency)->formatted() }}</span>
                         </div>
                         <div class="mt-4 grid gap-2 sm:grid-cols-2">
                             <button class="flex items-center justify-center gap-2 rounded-full bg-cyan-400 px-6 py-3.5 font-semibold text-cyan-950 shadow-lg shadow-cyan-500/25 transition hover:bg-cyan-300">

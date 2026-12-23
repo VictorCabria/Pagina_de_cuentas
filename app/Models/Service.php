@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -78,6 +79,20 @@ class Service extends Model
     public function sellsMonthly(): bool
     {
         return $this->plans->contains(fn (Plan $plan) => $plan->is_available && $plan->duration_months === 1);
+    }
+
+    /**
+     * Un plan por cada nombre distinto (Estándar, Premium...), para listarlos en la tarjeta:
+     * el disponible de menor duración, o el primero si todos los de ese nombre están agotados.
+     *
+     * @return Collection<int, Plan>
+     */
+    public function planTiers(): Collection
+    {
+        return $this->plans->toBase()
+            ->groupBy('name')
+            ->map(fn (Collection $plans) => $plans->where('is_available', true)->sortBy('duration_months')->first() ?? $plans->first())
+            ->values();
     }
 
     /** Mayor descuento vigente entre sus planes (0 si no hay promoción). */

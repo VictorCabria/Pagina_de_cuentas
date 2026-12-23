@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Plan;
 use App\Models\Promotion;
 use App\Models\Service;
 use App\Models\Setting;
@@ -69,6 +70,54 @@ class StoreTest extends TestCase
             ->assertSee('$43.900')
             ->assertSee('action="'.route('cart.store').'"', false)
             ->assertSee('Agregar al carrito');
+    }
+
+    public function test_card_lists_each_plan_when_a_service_has_several(): void
+    {
+        $disney = $this->disneyWithStandardAndPremium();
+        $premium = $disney->plans()->where('name', 'Premium')->where('duration_months', 1)->sole();
+        $yearly = $disney->plans()->where('name', 'Premium')->where('duration_months', 12)->sole();
+
+        $this->get(route('home'))
+            ->assertSeeInOrder(['Disney, Pixar, Marvel y Star Wars', 'Estándar', '$9.900', 'Premium', '$14.900'])
+            ->assertSee(route('store.service', ['service' => $disney, 'plan' => $premium->id]))
+            ->assertDontSee(route('store.service', ['service' => $disney, 'plan' => $yearly->id]));
+    }
+
+    public function test_card_marks_only_the_sold_out_plan(): void
+    {
+        $disney = $this->disneyWithStandardAndPremium();
+        $disney->plans()->where('name', 'Premium')->update(['is_available' => false]);
+
+        $this->get(route('home'))
+            ->assertSeeInOrder(['Disney, Pixar, Marvel y Star Wars', 'Estándar', '$9.900', 'Premium', 'Agotado'])
+            ->assertDontSee('$14.900');
+    }
+
+    public function test_service_page_preselects_the_plan_chosen_in_the_card(): void
+    {
+        $disney = $this->disneyWithStandardAndPremium();
+        $premium = $disney->plans()->where('name', 'Premium')->where('duration_months', 1)->sole();
+        $url = route('store.service', ['service' => $disney, 'plan' => $premium->id]);
+
+        $this->get($url)->assertViewHas('selectedPlan', fn (Plan $plan) => $plan->is($premium));
+
+        // Si se agotó entre tanto, queda elegido uno que sí se pueda comprar.
+        $premium->update(['is_available' => false]);
+        $this->get($url)->assertViewHas('selectedPlan', fn (Plan $plan) => $plan->name === 'Estándar');
+    }
+
+    private function disneyWithStandardAndPremium(): Service
+    {
+        $disney = Service::where('slug', 'disney')->sole();
+        $disney->plans()->delete();
+        $disney->plans()->createMany([
+            ['name' => 'Estándar', 'duration_months' => 1, 'price_usd' => 2.99, 'price_cop' => 9900, 'sort_order' => 0],
+            ['name' => 'Premium', 'duration_months' => 1, 'price_usd' => 3.99, 'price_cop' => 14900, 'sort_order' => 1],
+            ['name' => 'Premium', 'duration_months' => 12, 'price_usd' => 39.99, 'price_cop' => 149900, 'sort_order' => 2],
+        ]);
+
+        return $disney;
     }
 
     public function test_sold_out_service_is_clearly_marked(): void
