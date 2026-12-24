@@ -19,7 +19,7 @@ class PurchaseController extends Controller
     public function index(Request $request, Finances $finances): View
     {
         $currency = Currency::tryFrom((string) $request->query('moneda')) ?? Currency::from(Setting::get('default_currency'));
-        $purchases = Purchase::with('service')->latest('purchased_on')->latest('id')->get();
+        $purchases = Purchase::with(['service', 'renewal'])->latest('purchased_on')->latest('id')->get();
 
         return view('admin.purchases.index', [
             'purchases' => $purchases,
@@ -54,9 +54,35 @@ class PurchaseController extends Controller
 
     public function update(Request $request, Purchase $purchase): RedirectResponse
     {
-        $purchase->update($this->validated($request));
+        $purchase->update($this->validated($request, $purchase));
 
         return redirect()->route('admin.purchases.index')->with('status', "Compra de {$purchase->label()} actualizada.");
+    }
+
+    /** Extiende la cuenta comprada y suma a la inversión el precio de renovación por los meses. */
+    public function renew(Request $request, Purchase $purchase): RedirectResponse
+    {
+        abort_if($purchase->expires_on === null, 404);
+
+        $data = $request->validate([
+            'renewal_price' => ['required', 'numeric', 'gt:0', 'max:99999999'],
+            'months' => ['required', 'integer', 'min:1', 'max:36'],
+            'paid_on' => ['required', 'date', 'before_or_equal:today'],
+        ], [
+            'renewal_price.required' => 'Escribe el precio de renovación por mes.',
+            'renewal_price.gt' => 'El precio debe ser mayor que cero.',
+            'paid_on.before_or_equal' => 'La fecha de pago no puede ser futura.',
+        ]);
+
+        if ($purchase->renewal()->exists()) {
+            return back()->with('status', "La compra de {$purchase->label()} ya estaba renovada.");
+        }
+
+        $renewal = $purchase->renew((int) $data['months'], (float) $data['renewal_price'], Carbon::parse($data['paid_on']));
+
+        return back()->with('status', "{$renewal->label()} renovada hasta el "
+            .$renewal->expires_on->locale('es')->isoFormat('D [de] MMMM [de] YYYY')
+            ." ({$renewal->formattedAmount()} sumados a la inversión).");
     }
 
     public function destroy(Purchase $purchase): RedirectResponse
@@ -80,7 +106,7 @@ class PurchaseController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validated(Request $request): array
+    private function validated(Request $request, ?Purchase $purchase = null): array
     {
         $data = $request->validate([
             'service_id' => ['nullable', 'required_without:description', 'exists:services,id'],
@@ -89,10 +115,12 @@ class PurchaseController extends Controller
             'currency' => ['required', Rule::enum(Currency::class)],
             'purchased_on' => ['required', 'date'],
             'duration_months' => ['nullable', 'integer', 'min:1', 'max:36'],
+            'renewal_price' => ['nullable', 'numeric', 'gt:0', 'max:99999999'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ], [
             'service_id.required_without' => 'Elige la plataforma o escribe qué compraste.',
             'amount.gt' => 'El monto debe ser mayor que cero.',
+            'renewal_price.gt' => 'El precio debe ser mayor que cero.',
             'duration_months.min' => 'La cuenta debe durar al menos 1 mes.',
             'duration_months.max' => 'Como máximo 36 meses.',
         ]);
@@ -100,7 +128,7 @@ class PurchaseController extends Controller
         // Sin plataforma elegida es "otro gasto": se borra la que tuviera antes.
         $data['service_id'] ??= null;
         $data['duration_months'] = isset($data['duration_months']) ? (int) $data['duration_months'] : null;
-        $data['expires_on'] = Purchase::expiryFor(Carbon::parse($data['purchased_on']), $data['duration_months']);
+        $data['expires_on'] = Purchase::expiryFor(Carbon::parse($data['purchased_on']), $data['duration_months'], $purchase?->renews_from);
 
         return $data;
     }

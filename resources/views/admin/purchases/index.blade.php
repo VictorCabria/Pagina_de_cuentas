@@ -47,6 +47,9 @@
                                 {{-- Correos enmascarados; el detalle completo y las notas solo se ven al editar --}}
                                 <td class="px-4 py-3">
                                     <p class="font-medium text-mist-100">{{ \App\Support\Mask::emails($purchase->label()) }}</p>
+                                    @if ($purchase->isRenewal())
+                                        <p class="mt-0.5 text-xs text-accent">Renovación</p>
+                                    @endif
                                     @if ($purchase->service && $purchase->description)
                                         <p class="mt-0.5 max-w-xs truncate text-xs">{{ \App\Support\Mask::emails($purchase->description) }}</p>
                                     @endif
@@ -55,9 +58,11 @@
                                     @if ($purchase->expires_on)
                                         @php($daysLeft = $purchase->daysLeft())
                                         <p class="text-mist-100">{{ $purchase->expires_on->locale('es')->isoFormat('D MMM YYYY') }}</p>
-                                        <p @class(['mt-0.5', 'text-rose-300' => $daysLeft < 0, 'text-pink-300' => $daysLeft >= 0 && $daysLeft <= \App\Models\Subscription::EXPIRING_DAYS])>
+                                        <p @class(['mt-0.5', 'text-rose-300' => ! $purchase->renewal && $daysLeft < 0, 'text-pink-300' => ! $purchase->renewal && $daysLeft >= 0 && $daysLeft <= \App\Models\Subscription::EXPIRING_DAYS])>
                                             {{ $purchase->durationLabel() }} ·
-                                            @if ($daysLeft < 0)
+                                            @if ($purchase->renewal)
+                                                ya renovada
+                                            @elseif ($daysLeft < 0)
                                                 venció hace {{ abs($daysLeft) }} {{ abs($daysLeft) === 1 ? 'día' : 'días' }}
                                             @elseif ($daysLeft === 0)
                                                 vence hoy
@@ -65,6 +70,9 @@
                                                 quedan {{ $daysLeft }} {{ $daysLeft === 1 ? 'día' : 'días' }}
                                             @endif
                                         </p>
+                                        @if ($purchase->renewal_price && ! $purchase->renewal)
+                                            <p class="mt-0.5">Renovar: {{ $purchase->currency->format((float) $purchase->renewal_price) }} {{ $purchase->currency->value }}/mes</p>
+                                        @endif
                                     @else
                                         <span class="text-mist-400">—</span>
                                     @endif
@@ -77,6 +85,9 @@
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="flex justify-end gap-1">
+                                        @if ($purchase->expires_on && ! $purchase->renewal)
+                                            <x-purchase-renew-form :purchase="$purchase" />
+                                        @endif
                                         <a href="{{ route('admin.purchases.edit', $purchase) }}" class="btn-ghost px-2.5 py-1 text-xs">Editar</a>
                                         <form method="POST" action="{{ route('admin.purchases.destroy', $purchase) }}"
                                               onsubmit="return confirm('¿Eliminar la compra de {{ e(\App\Support\Mask::emails($purchase->label())) }}?')">

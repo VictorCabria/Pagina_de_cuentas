@@ -199,7 +199,7 @@
                                 <tr>
                                     <td class="px-4 py-3">
                                         <a href="{{ route('admin.purchases.edit', $purchase) }}" class="font-medium text-mist-100 hover:text-accent">{{ $purchase->label() }}</a>
-                                        <p class="text-xs">{{ $purchase->purchased_on->format('d/m/Y') }}{{ $purchase->service && $purchase->description ? ' · '.$purchase->description : '' }}</p>
+                                        <p class="text-xs">{{ $purchase->purchased_on->format('d/m/Y') }}{{ $purchase->isRenewal() ? ' · Renovación' : '' }}{{ $purchase->service && $purchase->description ? ' · '.$purchase->description : '' }}</p>
                                     </td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">
                                         <span class="font-semibold text-mist-100">{{ $currency->format($finances->cost($purchase, $currency)) }}</span>
@@ -217,7 +217,7 @@
     </div>
 
     <p class="form-hint mt-6">
-        Ganado = órdenes Pagadas o Entregadas (ventas nuevas), en el mes en que se cobraron, más las renovaciones anotadas en Cuentas, en el mes en que se pagaron. Invertido = las compras anotadas en Inversión, en el mes de la compra.
+        Ganado = órdenes Pagadas o Entregadas (ventas nuevas), en el mes en que se cobraron, más las renovaciones anotadas en Cuentas, en el mes en que se pagaron. Invertido = las compras y renovaciones anotadas en Inversión, en el mes en que se pagaron.
         Los montos en otra moneda se convierten con la tasa actual.
     </p>
 </x-layouts.admin>

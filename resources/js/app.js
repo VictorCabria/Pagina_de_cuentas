@@ -499,7 +499,9 @@ if (purchaseForm) {
             preview.textContent = preview.dataset.empty;
             return;
         }
-        const date = new Date(`${purchasedOn.value}T00:00:00`);
+        // Una renovación pagada antes de vencer cuenta desde el vencimiento anterior (igual que Purchase::expiryFor()).
+        const renewsFrom = purchaseForm.dataset.renewsFrom;
+        const date = new Date(`${renewsFrom > purchasedOn.value ? renewsFrom : purchasedOn.value}T00:00:00`);
         const day = date.getDate();
         date.setMonth(date.getMonth() + count);
         if (date.getDate() !== day) date.setDate(0); // 31 ene + 1 mes = 28/29 feb
@@ -752,6 +754,19 @@ document.querySelectorAll('[data-renew-form]').forEach((form) => {
         price.textContent = formatMoney(Number(total), pricing.currency);
         amount.placeholder = total;
     });
+});
+
+// Inversión: total de la renovación = precio por mes × meses (igual que Purchase::renew()).
+document.querySelectorAll('[data-purchase-renew-form]').forEach((form) => {
+    const { renewal_price: price, months } = form.elements;
+    const total = form.querySelector('[data-renew-total]');
+    const update = () => {
+        const amount = Number(price.value) * Number(months.value);
+        total.textContent = amount > 0 ? formatMoney(amount, form.dataset.currency) : '—';
+    };
+    form.addEventListener('input', update);
+    update();
+    if (form.hasAttribute('data-open')) form.showPopover(); // volvió con un error: se reabre
 });
 
 // Órdenes → Nueva orden: agregar y quitar productos, y el total con los precios de cada moneda.

@@ -9,11 +9,12 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Cuenta comprada a un proveedor (la inversión). Ej.: "Netflix 4 pantallas, US$12".
  */
-#[Fillable(['service_id', 'description', 'amount', 'currency', 'purchased_on', 'duration_months', 'expires_on', 'notes'])]
+#[Fillable(['service_id', 'description', 'amount', 'currency', 'purchased_on', 'duration_months', 'expires_on', 'renewal_price', 'renewed_from_id', 'renews_from', 'notes'])]
 class Purchase extends Model
 {
     /** @use HasFactory<PurchaseFactory> */
@@ -27,15 +28,52 @@ class Purchase extends Model
             'purchased_on' => 'date',
             'duration_months' => 'integer',
             'expires_on' => 'date',
+            'renewal_price' => 'decimal:2',
+            'renews_from' => 'date',
         ];
     }
 
     /**
      * Fecha de compra + meses, sin pasarse de mes: 20 nov + 6 = 20 may; 31 ene + 1 = 28 feb.
+     * Una renovación pagada antes de vencer cuenta desde el vencimiento anterior ($renewsFrom).
      */
-    public static function expiryFor(CarbonInterface $purchasedOn, ?int $months): ?CarbonInterface
+    public static function expiryFor(CarbonInterface $purchasedOn, ?int $months, ?CarbonInterface $renewsFrom = null): ?CarbonInterface
     {
-        return $months ? $purchasedOn->copy()->addMonthsNoOverflow($months) : null;
+        $from = $renewsFrom?->gt($purchasedOn) ? $renewsFrom : $purchasedOn;
+
+        return $months ? $from->copy()->addMonthsNoOverflow($months) : null;
+    }
+
+    /**
+     * Anota la renovación como una compra nueva (precio por mes × meses), para que
+     * cuente como inversión en el mes en que se pagó.
+     */
+    public function renew(int $months, float $pricePerMonth, CarbonInterface $paidOn): self
+    {
+        return self::create([
+            'service_id' => $this->service_id,
+            'description' => $this->description,
+            'amount' => round($pricePerMonth * $months, 2),
+            'currency' => $this->currency,
+            'purchased_on' => $paidOn,
+            'duration_months' => $months,
+            'expires_on' => self::expiryFor($paidOn, $months, $this->expires_on),
+            'renewal_price' => $pricePerMonth,
+            'renewed_from_id' => $this->id,
+            'renews_from' => $this->expires_on,
+            'notes' => $this->notes,
+        ]);
+    }
+
+    /** La compra con la que se renovó esta, si ya se renovó. */
+    public function renewal(): HasOne
+    {
+        return $this->hasOne(self::class, 'renewed_from_id');
+    }
+
+    public function isRenewal(): bool
+    {
+        return $this->renews_from !== null;
     }
 
     /** Días que faltan para que venza (negativo si ya venció); null si no vence. */

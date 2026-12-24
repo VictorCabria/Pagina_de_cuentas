@@ -1,7 +1,7 @@
 <x-layouts.admin :title="$purchase->exists ? 'Editar compra' : 'Anotar compra'">
     <form method="POST"
           action="{{ $purchase->exists ? route('admin.purchases.update', $purchase) : route('admin.purchases.store') }}"
-          class="card max-w-2xl space-y-5" data-purchase-form>
+          class="card max-w-2xl space-y-5" data-purchase-form data-renews-from="{{ $purchase->renews_from?->toDateString() }}">
         @csrf
         @if ($purchase->exists)
             @method('PUT')
@@ -39,9 +39,13 @@
                     <span data-expiry-preview data-empty="Se calcula sola"
                           @class(['font-medium', 'text-accent' => $purchase->expires_on, 'text-mist-400' => ! $purchase->expires_on])>{{ $purchase->expires_on?->locale('es')->isoFormat('D [de] MMMM [de] YYYY') ?? 'Se calcula sola' }}</span>
                 </div>
-                <p class="form-hint">Se calcula sola: fecha de compra + meses.</p>
+                <p class="form-hint">{{ $purchase->isRenewal() ? 'Se calcula sola: vencimiento anterior ('.$purchase->renews_from->format('d/m/Y').') + meses, o fecha de pago si ya había vencido.' : 'Se calcula sola: fecha de compra + meses.' }}</p>
             </div>
         </div>
+
+        <x-field name="renewal_price" label="Precio de renovación por mes (opcional)" type="number" step="0.01" min="0.01" inputmode="decimal"
+                 :value="$purchase->renewal_price" placeholder="Ej. 15000"
+                 hint="En la misma moneda de la compra. Al pulsar “Renovar” se multiplica por los meses; mientras tanto no suma a la inversión." />
 
         <x-field name="notes" label="Notas" type="textarea" rows="2" :value="$purchase->notes" placeholder="Ej. proveedor, método de pago…" />
 

@@ -41,6 +41,7 @@ Route::middleware(['auth', CheckExpiryAlerts::class])->prefix('admin')->name('ad
             ->parameters(['presupuesto' => 'budgetItem'])
             ->names('budget');
     });
+    Route::post('inversion/{purchase}/renovar', [Admin\PurchaseController::class, 'renew'])->name('purchases.renew');
     Route::resource('inversion', Admin\PurchaseController::class)
         ->except('show')
         ->parameters(['inversion' => 'purchase'])

@@ -203,6 +203,67 @@ class FinanceTest extends TestCase
         $this->assertNull($purchase->fresh()->expires_on);
     }
 
+    public function test_renewing_a_purchase_adds_price_times_months_to_the_investment(): void
+    {
+        $this->travelTo('2026-11-15 10:00');
+        $this->actingAs(User::factory()->create());
+        $this->post(route('admin.purchases.store'), [
+            'description' => 'Cuenta Netflix', 'amount' => '20000', 'currency' => 'COP',
+            'purchased_on' => '2026-10-20', 'duration_months' => '1', 'renewal_price' => '15000',
+        ])->assertSessionHasNoErrors();
+        $purchase = Purchase::sole();
+        $renewalData = ['renewal_price' => '15000', 'months' => '3', 'paid_on' => '2026-11-15'];
+
+        $this->post(route('admin.purchases.renew', $purchase), $renewalData)->assertSessionHasNoErrors();
+        // Un segundo envío no la cobra dos veces.
+        $this->post(route('admin.purchases.renew', $purchase), $renewalData);
+
+        // Se pagó antes de vencer (20 nov): los 3 meses cuentan desde el vencimiento.
+        $renewal = $purchase->renewal()->sole();
+        $this->assertDatabaseCount('purchases', 2);
+        $this->assertSame('45000.00', $renewal->amount);
+        $this->assertSame('2027-02-20', $renewal->expires_on->toDateString());
+        $this->get(route('admin.purchases.index'))->assertOk()
+            ->assertViewHas('total', 65000.0)
+            ->assertViewHas('thisMonth', 45000.0)
+            ->assertSee('ya renovada');
+
+        // Al editar la renovación se sigue contando desde el vencimiento anterior.
+        $this->put(route('admin.purchases.update', $renewal), [
+            'description' => 'Cuenta Netflix', 'amount' => '30000', 'currency' => 'COP',
+            'purchased_on' => '2026-11-15', 'duration_months' => '2',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('2027-01-20', $renewal->fresh()->expires_on->toDateString());
+    }
+
+    public function test_renewing_an_expired_purchase_counts_from_the_payment_date(): void
+    {
+        $this->travelTo('2026-11-15');
+        $purchase = Purchase::factory()->create(['purchased_on' => '2026-09-01', 'duration_months' => 1, 'expires_on' => '2026-10-01']);
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('admin.purchases.renew', $purchase), ['renewal_price' => '15000', 'months' => '1', 'paid_on' => '2026-11-10'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('2026-12-10', $purchase->renewal()->sole()->expires_on->toDateString());
+    }
+
+    public function test_purchase_renewal_rejects_invalid_data_and_purchases_that_do_not_expire(): void
+    {
+        $expiring = Purchase::factory()->create(['duration_months' => 1, 'expires_on' => today()->addMonth()]);
+        $expense = Purchase::factory()->create();
+        $valid = ['renewal_price' => '15000', 'months' => '1', 'paid_on' => today()->toDateString()];
+
+        $this->post(route('admin.purchases.renew', $expiring), $valid)->assertRedirect(route('login'));
+
+        $this->actingAs(User::factory()->create());
+        $this->post(route('admin.purchases.renew', $expiring), ['renewal_price' => '0', 'months' => '0', 'paid_on' => today()->addDay()->toDateString()])
+            ->assertSessionHasErrors(['renewal_price', 'months', 'paid_on']);
+        $this->post(route('admin.purchases.renew', $expense), $valid)->assertNotFound();
+
+        $this->assertDatabaseCount('purchases', 2);
+    }
+
     public function test_purchase_list_masks_emails_and_does_not_send_notes(): void
     {
         $service = Service::create(['name' => 'Crunchyroll']);
