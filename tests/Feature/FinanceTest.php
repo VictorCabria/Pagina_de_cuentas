@@ -226,7 +226,7 @@ class FinanceTest extends TestCase
         $this->get(route('admin.purchases.index'))->assertOk()
             ->assertViewHas('total', 65000.0)
             ->assertViewHas('thisMonth', 45000.0)
-            ->assertSee('ya renovada');
+            ->assertSee('1 renovación');
 
         // Al editar la renovación se sigue contando desde el vencimiento anterior.
         $this->put(route('admin.purchases.update', $renewal), [
@@ -234,6 +234,47 @@ class FinanceTest extends TestCase
             'purchased_on' => '2026-11-15', 'duration_months' => '2',
         ])->assertSessionHasNoErrors();
         $this->assertSame('2027-01-20', $renewal->fresh()->expires_on->toDateString());
+    }
+
+    public function test_purchase_list_groups_the_renewals_of_each_account(): void
+    {
+        $this->travelTo('2026-11-15');
+        $this->actingAs(User::factory()->create());
+        [$first, $second, $third] = Purchase::factory()->count(3)->create([
+            'service_id' => Service::create(['name' => 'Netflix'])->id,
+            'purchased_on' => '2026-10-20', 'duration_months' => 1, 'expires_on' => '2026-11-20',
+        ])->all();
+        $firstRenewal = $first->renew(1, 15000, today());
+        $secondRenewal = $firstRenewal->renew(2, 15000, today());
+        $thirdRenewal = $third->renew(1, 18000, today());
+
+        $response = $this->get(route('admin.purchases.index'));
+
+        $response->assertOk()
+            ->assertSeeInOrder(['3 compras', '3 renovaciones'])
+            // Solo se renueva el último pago de cada cuenta.
+            ->assertSee(route('admin.purchases.renew', $secondRenewal))
+            ->assertDontSee(route('admin.purchases.renew', $firstRenewal).'"', false)
+            // 20.000 de la compra + 15.000 + 30.000 de sus renovaciones.
+            ->assertSee('$65.000');
+        $this->assertSame([
+            [$third->id, $thirdRenewal->id],
+            [$second->id],
+            [$first->id, $firstRenewal->id, $secondRenewal->id],
+        ], $response->viewData('accounts')->map->pluck('id')->map->all()->all());
+    }
+
+    public function test_deleting_a_renewal_keeps_the_later_ones_in_the_same_account(): void
+    {
+        $purchase = Purchase::factory()->create(['duration_months' => 1, 'expires_on' => today()->addMonth()]);
+        $deleted = $purchase->renew(1, 15000, today());
+        $latest = $deleted->renew(1, 15000, today());
+        $this->actingAs(User::factory()->create());
+
+        $this->delete(route('admin.purchases.destroy', $deleted))->assertRedirect();
+
+        $this->assertModelMissing($deleted);
+        $this->assertSame($purchase->id, $latest->fresh()->renewed_from_id);
     }
 
     public function test_renewing_an_expired_purchase_counts_from_the_payment_date(): void

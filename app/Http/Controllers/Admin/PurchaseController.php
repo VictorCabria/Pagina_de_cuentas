@@ -19,10 +19,11 @@ class PurchaseController extends Controller
     public function index(Request $request, Finances $finances): View
     {
         $currency = Currency::tryFrom((string) $request->query('moneda')) ?? Currency::from(Setting::get('default_currency'));
-        $purchases = Purchase::with(['service', 'renewal'])->latest('purchased_on')->latest('id')->get();
+        $purchases = $finances->purchases();
 
         return view('admin.purchases.index', [
             'purchases' => $purchases,
+            'accounts' => Purchase::groupByAccount($purchases),
             'currency' => $currency,
             'finances' => $finances,
             'total' => $finances->totals($currency)['investment'],
@@ -87,7 +88,7 @@ class PurchaseController extends Controller
 
     public function destroy(Purchase $purchase): RedirectResponse
     {
-        $purchase->delete();
+        $purchase->deleteFromAccount();
 
         return back()->with('status', "Compra de {$purchase->label()} eliminada.");
     }

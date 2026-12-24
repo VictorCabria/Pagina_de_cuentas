@@ -8,7 +8,7 @@
         <div class="card">
             <p class="text-xs uppercase tracking-wider">Total invertido</p>
             <p class="mt-2 text-3xl font-bold text-mist-100">{{ $currency->format($total) }}</p>
-            <p class="form-hint">{{ $purchases->count() }} {{ $purchases->count() === 1 ? 'compra' : 'compras' }} en total</p>
+            <p class="form-hint">{{ $accounts->count() }} {{ $accounts->count() === 1 ? 'compra' : 'compras' }} · {{ $purchases->count() - $accounts->count() }} {{ $purchases->count() - $accounts->count() === 1 ? 'renovación' : 'renovaciones' }}</p>
         </div>
         <div class="card">
             <p class="text-xs uppercase tracking-wider">Este mes</p>
@@ -41,28 +41,30 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-ink-700 bg-ink-800/30">
-                        @foreach ($purchases as $purchase)
+                        {{-- Una fila por cuenta: muestra su último pago (el vigente) y las renovaciones van en el desplegable --}}
+                        @foreach ($accounts as $payments)
+                            @php($purchase = $payments->last())
                             <tr>
-                                <td class="px-4 py-3 whitespace-nowrap">{{ $purchase->purchased_on->format('d/m/Y') }}</td>
+                                <td class="px-4 py-3 whitespace-nowrap">{{ $payments->first()->purchased_on->format('d/m/Y') }}</td>
                                 {{-- Correos enmascarados; el detalle completo y las notas solo se ven al editar --}}
                                 <td class="px-4 py-3">
                                     <p class="font-medium text-mist-100">{{ \App\Support\Mask::emails($purchase->label()) }}</p>
-                                    @if ($purchase->isRenewal())
-                                        <p class="mt-0.5 text-xs text-accent">Renovación</p>
-                                    @endif
                                     @if ($purchase->service && $purchase->description)
                                         <p class="mt-0.5 max-w-xs truncate text-xs">{{ \App\Support\Mask::emails($purchase->description) }}</p>
+                                    @endif
+                                    @if ($payments->count() > 1)
+                                        <div class="mt-1.5">
+                                            <x-purchase-history :payments="$payments" :currency="$currency" :finances="$finances" />
+                                        </div>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-xs whitespace-nowrap">
                                     @if ($purchase->expires_on)
                                         @php($daysLeft = $purchase->daysLeft())
                                         <p class="text-mist-100">{{ $purchase->expires_on->locale('es')->isoFormat('D MMM YYYY') }}</p>
-                                        <p @class(['mt-0.5', 'text-rose-300' => ! $purchase->renewal && $daysLeft < 0, 'text-pink-300' => ! $purchase->renewal && $daysLeft >= 0 && $daysLeft <= \App\Models\Subscription::EXPIRING_DAYS])>
+                                        <p @class(['mt-0.5', 'text-rose-300' => $daysLeft < 0, 'text-pink-300' => $daysLeft >= 0 && $daysLeft <= \App\Models\Subscription::EXPIRING_DAYS])>
                                             {{ $purchase->durationLabel() }} ·
-                                            @if ($purchase->renewal)
-                                                ya renovada
-                                            @elseif ($daysLeft < 0)
+                                            @if ($daysLeft < 0)
                                                 venció hace {{ abs($daysLeft) }} {{ abs($daysLeft) === 1 ? 'día' : 'días' }}
                                             @elseif ($daysLeft === 0)
                                                 vence hoy
@@ -70,7 +72,7 @@
                                                 quedan {{ $daysLeft }} {{ $daysLeft === 1 ? 'día' : 'días' }}
                                             @endif
                                         </p>
-                                        @if ($purchase->renewal_price && ! $purchase->renewal)
+                                        @if ($purchase->renewal_price)
                                             <p class="mt-0.5">Renovar: {{ $purchase->currency->format((float) $purchase->renewal_price) }} {{ $purchase->currency->value }}/mes</p>
                                         @endif
                                     @else
@@ -78,23 +80,19 @@
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-right whitespace-nowrap">
-                                    <span class="font-semibold text-mist-100">{{ $currency->format($finances->cost($purchase, $currency)) }}</span>
-                                    @if ($purchase->currency !== $currency)
+                                    <span class="font-semibold text-mist-100">{{ $currency->format($payments->sum(fn ($payment) => $finances->cost($payment, $currency))) }}</span>
+                                    @if ($payments->count() === 1 && $purchase->currency !== $currency)
                                         <span class="block text-xs">{{ $purchase->formattedAmount() }} {{ $purchase->currency->value }}</span>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="flex justify-end gap-1">
-                                        @if ($purchase->expires_on && ! $purchase->renewal)
+                                        @if ($purchase->expires_on)
                                             <x-purchase-renew-form :purchase="$purchase" />
                                         @endif
-                                        <a href="{{ route('admin.purchases.edit', $purchase) }}" class="btn-ghost px-2.5 py-1 text-xs">Editar</a>
-                                        <form method="POST" action="{{ route('admin.purchases.destroy', $purchase) }}"
-                                              onsubmit="return confirm('¿Eliminar la compra de {{ e(\App\Support\Mask::emails($purchase->label())) }}?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button class="btn-ghost px-2.5 py-1 text-xs text-rose-300">Eliminar</button>
-                                        </form>
+                                        @if ($payments->count() === 1)
+                                            <x-purchase-actions :purchase="$purchase" />
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

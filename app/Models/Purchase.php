@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Cuenta comprada a un proveedor (la inversión). Ej.: "Netflix 4 pantallas, US$12".
@@ -69,6 +71,37 @@ class Purchase extends Model
     public function renewal(): HasOne
     {
         return $this->hasOne(self::class, 'renewed_from_id');
+    }
+
+    /**
+     * Agrupa las compras por cuenta: cada grupo es la compra original y sus renovaciones, en orden.
+     *
+     * @param  Collection<int, self>  $purchases
+     * @return Collection<int, Collection<int, self>>
+     */
+    public static function groupByAccount(Collection $purchases): Collection
+    {
+        $renewals = $purchases->whereNotNull('renewed_from_id')->keyBy('renewed_from_id');
+
+        return $purchases->whereNull('renewed_from_id')->values()->toBase()->map(function (self $purchase) use ($renewals): Collection {
+            $payments = collect([$purchase]);
+
+            while ($purchase = $renewals->get($purchase->id)) {
+                $payments->push($purchase);
+            }
+
+            return $payments;
+        });
+    }
+
+    /** Elimina este pago y une su renovación con el anterior, para que la cuenta no se parta en dos. */
+    public function deleteFromAccount(): void
+    {
+        DB::transaction(function (): void {
+            $renewal = $this->renewal()->first();
+            $this->delete();
+            $renewal?->update(['renewed_from_id' => $this->renewed_from_id]);
+        });
     }
 
     public function isRenewal(): bool
